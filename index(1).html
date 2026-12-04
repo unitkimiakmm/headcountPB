@@ -1,0 +1,3249 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistem Pemarkahan PB Unit Kimia KMM</title>
+    <!-- Memuatkan Tailwind CSS untuk penggayaan moden -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Plus Jakarta Sans & Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+    <!-- Memuatkan ikon Lucide untuk antara muka yang lebih menarik -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- SheetJS untuk eksport laporan Excel .xls -->
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <!-- Memuatkan Supabase Client -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <!-- Pautan Ikon Google Material -->
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" />
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        display: ['Plus Jakarta Sans', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* Gaya tambahan untuk pengalaman pengguna yang lebih baik */
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f8fafc; /* slate-50 */
+            color: #1e293b;
+        }
+        h1, h2, h3, h4, .font-display {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+        }
+        input, select {
+            transition: border-color 0.2s ease-in-out, box-shadow 0.2s ease-in-out;
+        }
+        input:focus, select:focus {
+            box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
+            border-color: #2563eb;
+            outline: none;
+        }
+        .score-input, .ia-input {
+            background-color: #f8fafc;
+            border: 1px solid #cbd5e1;
+            padding: 0.375rem 0.625rem;
+            font-weight: 600;
+            color: #0f172a;
+            text-align: center;
+        }
+        .score-input:focus, .ia-input:focus {
+            background-color: #eff6ff;
+        }
+        .hidden {
+            display: none !important;
+        }
+        /* Jadikan sel dashboard boleh diklik */
+        .dashboard-table td {
+            cursor: pointer;
+            transition: all 0.15s ease;
+        }
+        .dashboard-table td:hover {
+            background-color: #eff6ff; /* blue-50 */
+        }
+        
+        /* Gaya untuk tab yang dilumpuhkan */
+        button[disabled] {
+            color: #9ca3af !important;
+            border-color: transparent !important;
+            cursor: not-allowed !important;
+            opacity: 0.6;
+        }
+        button[disabled]:hover {
+            color: #9ca3af !important;
+            border-color: transparent !important;
+            background-color: transparent !important;
+        }
+
+        /* Custom scrollbar untuk jadual lebar */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #f1f5f9; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+        /* Gaya untuk cetakan laporan (Dikekalkan 100%) */
+        @media print {
+            body > *:not(#print-container) {
+                display: none !important;
+            }
+            #print-container {
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+                color-adjust: exact !important;
+                display: block !important;
+                position: absolute;
+                left: 0;
+                top: 0;
+                width: 100%;
+                padding: 1rem;
+                background: white !important;
+            }
+            #print-container table {
+                font-size: 9px;
+                width: 100%;
+            }
+            #print-container th, #print-container td {
+                padding: 6px;
+                white-space: normal;
+                border: 1px solid #cbd5e1;
+            }
+            #print-container table { border-collapse: collapse; margin: 8px 0 16px; }
+            #print-container h1, #print-container h2, #print-container h3 { color: #111827; }
+            #print-container .shadow, #print-container .rounded, #print-container .rounded-lg { box-shadow: none !important; }
+            @page { size: A4 portrait; margin: 12mm; }
+        }
+        
+        /* Menyelaraskan ikon Google Material dengan teks */
+        .material-symbols-outlined {
+            font-variation-settings:
+            'FILL' 0,
+            'wght' 300,
+            'GRAD' 0,
+            'opsz' 20
+        }
+    </style>
+</head>
+<body class="antialiased min-h-screen flex flex-col bg-slate-50">
+    
+    <!-- Bahagian Login -->
+    <div id="login-screen" class="flex items-center justify-center min-h-screen bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 p-4 relative overflow-hidden">
+        <!-- Dekorasi Latar Belakang Halus -->
+        <div class="absolute top-0 left-1/4 w-96 h-96 bg-blue-600/20 rounded-full blur-3xl pointer-events-none"></div>
+        <div class="absolute bottom-0 right-1/4 w-96 h-96 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none"></div>
+
+        <div class="w-full max-w-md relative z-10">
+            <div class="flex flex-col items-center">
+                <!-- Logo di atas tengah -->
+                <div class="mb-6 bg-white/10 backdrop-blur-md p-4 rounded-2xl border border-white/15 shadow-xl">
+                    <img id="login-logo" src="https://raw.githubusercontent.com/unitkimiakmm/headcountPB/main/logounit.png" alt="Logo Unit Kimia" class="h-20 w-auto object-contain" onerror="this.style.display='none'" />
+                </div>
+
+                <!-- Kotak login -->
+                <div class="w-full p-8 space-y-6 bg-white/95 backdrop-blur-xl rounded-2xl shadow-2xl border border-white/40">
+                    <div class="text-center space-y-1.5">
+                        <span class="inline-block text-[11px] font-bold uppercase tracking-wider text-indigo-600 bg-indigo-50 px-3 py-1 rounded-full border border-indigo-100">
+                            Kolej Matrikulasi Melaka
+                        </span>
+                        <h1 class="text-2xl font-extrabold text-slate-900 tracking-tight">Sistem Markah PB &amp; UT Unit Kimia KMM</h1>
+                        <p class="text-xs text-slate-500">Sila log masuk menggunakan akaun rasmi DELIMa anda</p>
+                    </div>
+
+                    <div id="login-error" class="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium text-center hidden">
+                        E-mel atau kata laluan tidak sah.
+                    </div>
+
+                    <div class="space-y-4">
+                        <div>
+                            <label for="email" class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">E-mel Rasmi</label>
+                            <div class="relative">
+                                <span class="material-symbols-outlined absolute inset-y-0 left-0 flex items-center pl-3.5 text-slate-400">email</span>
+                                <input type="email" id="email" name="email" required class="block w-full pl-11 pr-4 py-2.5 text-sm bg-slate-50/70 border border-slate-300 rounded-xl shadow-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500" placeholder="Gunakan emel moe-dl.edu.my">
+                            </div>
+                        </div>
+                        <div>
+                            <label for="password" class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">Kata Laluan</label>
+                            <div class="relative">
+                                <span class="material-symbols-outlined absolute inset-y-0 left-0 flex items-center pl-3.5 text-slate-400">password</span>
+                                <input type="password" id="password" name="password" required class="block w-full pl-11 pr-4 py-2.5 text-sm bg-slate-50/70 border border-slate-300 rounded-xl shadow-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500" placeholder="••••••••">
+                            </div>
+                        </div>
+                        <button id="login-btn" class="w-full flex items-center justify-center py-2.5 px-4 border border-transparent rounded-xl shadow-md text-sm font-semibold text-white bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 transition-all cursor-pointer">
+                            <i data-lucide="log-in" class="mr-2 h-4 w-4"></i>
+                            Log Masuk
+                        </button>
+                    </div>
+
+                    <!-- Footer -->
+                    <footer class="text-center pt-4 border-t border-slate-100 text-xs text-slate-400">
+                        <p>&copy; 2026 Unit Kimia KMM. All rights reserved.</p>
+                    </footer>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Bahagian Aplikasi Utama (Tersembunyi pada mulanya) -->
+    <div id="app-screen" class="hidden min-h-screen flex flex-col">
+        
+        <!-- Top Navigation & Hero Header -->
+        <header class="bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white shadow-lg border-b border-indigo-800/40 sticky top-0 z-30">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
+                <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+                    <div class="flex items-center gap-3.5">
+                        <div class="w-11 h-11 rounded-xl bg-white/10 backdrop-blur border border-white/15 flex items-center justify-center p-1.5 shrink-0">
+                            <img src="https://raw.githubusercontent.com/unitkimiakmm/headcountPB/main/logounit.png" alt="Logo" class="h-8 w-auto object-contain" onerror="this.style.display='none'">
+                        </div>
+                        <div>
+                            <div class="flex items-center gap-2">
+                                <span class="text-[11px] font-bold tracking-wider uppercase text-emerald-400 bg-emerald-950/90 px-2.5 py-0.5 rounded-full border border-emerald-700/50">
+                                    Unit Kimia • KMM
+                                </span>
+                                <span id="connection-status" class="text-xs text-slate-300">Status: Memulakan sistem...</span>
+                            </div>
+                            <h1 class="text-lg sm:text-xl md:text-2xl font-extrabold tracking-tight text-white mt-0.5">
+                                Sistem Pengurusan Markah PB &amp; UT Unit Kimia KMM
+                            </h1>
+                        </div>
+                    </div>
+
+                    <div class="flex items-center gap-3 self-end md:self-center">
+                        <button id="logout-btn" class="bg-rose-600/90 hover:bg-rose-600 text-white text-sm font-semibold py-2 px-4 rounded-xl shadow-sm border border-rose-500/50 flex items-center transition cursor-pointer">
+                            <i data-lucide="log-out" class="mr-2 h-4 w-4"></i>
+                            Log Keluar
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <div class="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 flex-1">
+            <main class="space-y-6">
+                
+                <!-- Bahagian 0: Maklumat Pengguna & Kawalan Sesi -->
+                <section class="bg-white p-5 sm:p-6 rounded-2xl shadow-sm ring-1 ring-slate-200/80">
+                    <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 pb-5 border-b border-slate-100">
+                        <div class="flex items-center gap-3">
+                            <div class="p-2.5 rounded-xl bg-orange-50 text-orange-600 border border-orange-100">
+                                <i data-lucide="handshake" class="h-6 w-6"></i>
+                            </div>
+                            <div>
+                                <h2 class="text-base sm:text-lg font-bold text-slate-800">Selamat Datang ke Papan Pemuka Penilaian</h2>
+                                <p class="text-xs text-slate-500">Pengurusan Markah Penilaian Berterusan dan Ujian Topikal untuk SES dan SDS</p>
+                            </div>
+                        </div>
+
+                        <!-- Profil Pengguna Badges -->
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                            <div class="bg-slate-50 px-3.5 py-2 rounded-xl border border-slate-200/70">
+                                <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Pensyarah</p>
+                                <p id="lecturer-display" class="text-sm font-bold text-slate-800 truncate">-</p>
+                            </div>
+                            <div class="bg-slate-50 px-3.5 py-2 rounded-xl border border-slate-200/70">
+                                <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Program</p>
+                                <p id="program-display" class="text-sm font-bold text-indigo-700">-</p>
+                            </div>
+                            <div class="bg-slate-50 px-3.5 py-2 rounded-xl border border-slate-200/70">
+                                <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Peranan</p>
+                                <p id="role-display" class="text-sm font-bold text-emerald-700">-</p>
+                            </div>
+                        </div>
+                    </div>
+                     
+                    <!-- Penapis Sesi, Semester, Kelas Aktif & Tukar Paparan -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 pt-5 items-end">
+                        <div>
+                             <label for="year-select" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Tahun Sesi (Paparan)</label>
+                             <select id="year-select" class="block w-full rounded-xl border border-slate-300 bg-slate-50/70 px-3.5 py-2.5 text-sm font-medium text-slate-800 shadow-sm focus:bg-white focus:border-blue-500 focus:ring-blue-500"></select>
+                        </div>
+                        <div>
+                             <label for="semester-select" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Semester (Paparan)</label>
+                             <select id="semester-select" class="block w-full rounded-xl border border-slate-300 bg-slate-50/70 px-3.5 py-2.5 text-sm font-medium text-slate-800 shadow-sm focus:bg-white focus:border-blue-500 focus:ring-blue-500">
+                                <option value="1">Semester 1</option>
+                                <option value="2">Semester 2</option>
+                             </select>
+                        </div>
+                        <div>
+                             <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Kelas Aktif</label>
+                             <div class="bg-blue-50/80 border border-blue-200/80 rounded-xl px-3.5 py-2 flex items-center">
+                                 <span class="w-2 h-2 rounded-full bg-blue-600 mr-2.5 animate-pulse"></span>
+                                 <p id="active-class-display" class="text-sm font-bold text-blue-700 truncate">-- Sila pilih dari dashboard --</p>
+                             </div>
+                        </div>
+                        <div id="view-mode-wrapper" class="hidden">
+                            <label for="view-mode-select" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Tukar Paparan</label>
+                            <select id="view-mode-select" class="block w-full rounded-xl border border-indigo-200 bg-indigo-50/50 px-3.5 py-2.5 text-sm font-semibold text-indigo-900 shadow-sm focus:bg-white focus:border-blue-500 focus:ring-blue-500"></select>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Bahagian 1: Tab Utama & Kandungan -->
+                <section id="main-content" class="bg-white rounded-2xl shadow-sm ring-1 ring-slate-200/80 overflow-hidden hidden">
+                     <!-- Tab Navigation (Modern Scrollable Bar) -->
+                    <div class="border-b border-slate-200 bg-slate-50/70 px-4 sm:px-6 overflow-x-auto">
+                        <nav class="-mb-px flex space-x-2 sm:space-x-6" aria-label="Tabs">
+                            <button id="tab-dashboard" class="whitespace-nowrap py-4 px-2 border-b-2 font-semibold text-sm text-blue-600 border-blue-600 flex items-center transition-colors cursor-pointer">
+                                 <i data-lucide="layout-dashboard" class="mr-2 h-4 w-4"></i> Dashboard
+                            </button>
+                            <button id="tab-entry" class="whitespace-nowrap py-4 px-2 border-b-2 font-semibold text-sm text-gray-500 hover:text-gray-700 hover:border-gray-300 border-transparent flex items-center transition-colors cursor-pointer">
+                                 <i data-lucide="edit" class="mr-2 h-4 w-4"></i> Kemasukan Markah
+                            </button>
+                            <button id="tab-report" class="whitespace-nowrap py-4 px-2 border-b-2 font-semibold text-sm text-gray-500 hover:text-gray-700 hover:border-gray-300 border-transparent flex items-center transition-colors cursor-pointer">
+                               <i data-lucide="clipboard-list" class="mr-2 h-4 w-4"></i> Laporan Kelas
+                            </button>
+                            <!-- Tab Analisis Kelas -->
+                            <button id="tab-class-analysis" class="whitespace-nowrap py-4 px-2 border-b-2 font-semibold text-sm text-gray-500 hover:text-gray-700 hover:border-gray-300 border-transparent flex items-center transition-colors cursor-pointer">
+                               <i data-lucide="pie-chart" class="mr-2 h-4 w-4"></i> Analisis Kelas
+                            </button>
+                            <!-- Tab Khas untuk Ketua Unit & Admin -->
+                            <button id="tab-analysis" class="hidden whitespace-nowrap py-4 px-2 border-b-2 font-semibold text-sm text-gray-500 hover:text-gray-700 hover:border-gray-300 border-transparent flex items-center transition-colors cursor-pointer">
+                               <i data-lucide="bar-chart-2" class="mr-2 h-4 w-4"></i> Analisis Unit
+                            </button>
+                            <!-- Tab Khas untuk Admin -->
+                            <button id="tab-admin" class="hidden whitespace-nowrap py-4 px-2 border-b-2 font-semibold text-sm text-gray-500 hover:text-gray-700 hover:border-gray-300 border-transparent flex items-center transition-colors cursor-pointer">
+                               <i data-lucide="database-zap" class="mr-2 h-4 w-4"></i> Urus Data (Admin)
+                            </button>
+                        </nav>
+                    </div>
+
+                    <div class="p-5 sm:p-6">
+                        <!-- Tab 1: Dashboard Pengisian Markah -->
+                        <div id="dashboard-content" class="space-y-8">
+                            <div class="bg-blue-50/70 border border-blue-100 rounded-xl p-3.5 flex items-center gap-3 text-xs sm:text-sm text-blue-800">
+                                <i data-lucide="info" class="h-5 w-5 text-blue-600 shrink-0"></i>
+                                <p><strong>Panduan Pantas:</strong> Klik pada <strong>Nama Kelas</strong> untuk melihat laporan penuh, atau klik pada ikon status (✅ / ❌) untuk terus mengisi atau menyunting markah penilaian tersebut.</p>
+                            </div>
+
+                            <!-- SES Section -->
+                            <div id="dashboard-ses-section" class="bg-white rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden">
+                                <div class="px-5 py-3.5 bg-gradient-to-r from-indigo-50 to-white border-b border-slate-200 flex items-center justify-between">
+                                    <div class="flex items-center gap-2.5">
+                                        <span class="w-2.5 h-2.5 rounded-full bg-indigo-600"></span>
+                                        <h3 class="text-base font-bold text-indigo-900">Sistem Empat Semester (SES)</h3>
+                                    </div>
+                                    <span class="text-xs font-semibold text-indigo-600 bg-indigo-100/70 px-2.5 py-0.5 rounded-full">Program SES</span>
+                                </div>
+                                <div class="overflow-x-auto">
+                                    <table class="min-w-full divide-y divide-slate-200 dashboard-table">
+                                        <thead id="dashboard-table-head-ses" class="bg-slate-50"></thead>
+                                        <tbody id="dashboard-table-body-ses" class="bg-white divide-y divide-slate-200 dashboard-table"></tbody>
+                                    </table>
+                                    <p id="dashboard-no-data-ses" class="text-sm text-slate-500 italic p-5 text-center hidden">Tiada kelas SES.</p>
+                                </div>
+                            </div>
+
+                            <!-- SDS Section -->
+                            <div id="dashboard-sds-section" class="bg-white rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden">
+                                <div class="px-5 py-3.5 bg-gradient-to-r from-emerald-50 to-white border-b border-slate-200 flex items-center justify-between">
+                                    <div class="flex items-center gap-2.5">
+                                        <span class="w-2.5 h-2.5 rounded-full bg-emerald-600"></span>
+                                        <h3 class="text-base font-bold text-emerald-900">Sistem Dua Semester (SDS)</h3>
+                                    </div>
+                                    <span class="text-xs font-semibold text-emerald-700 bg-emerald-100/70 px-2.5 py-0.5 rounded-full">Program SDS</span>
+                                </div>
+                                <div class="overflow-x-auto">
+                                    <table class="min-w-full divide-y divide-slate-200 dashboard-table">
+                                        <thead id="dashboard-table-head-sds" class="bg-slate-50"></thead>
+                                        <tbody id="dashboard-table-body-sds" class="bg-white divide-y divide-slate-200 dashboard-table"></tbody>
+                                    </table>
+                                    <p id="dashboard-no-data-sds" class="text-sm text-slate-500 italic p-5 text-center hidden">Tiada kelas SDS.</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Tab 2: Kemasukan Markah -->
+                        <div id="entry-content" class="hidden space-y-6">
+                            <div id="entry-disabled-warning" class="hidden p-4 text-sm text-amber-800 rounded-xl bg-amber-50 border border-amber-200 flex items-start gap-3" role="alert">
+                                <i data-lucide="alert-triangle" class="h-5 w-5 text-amber-600 shrink-0 mt-0.5"></i>
+                                <div>
+                                    <span class="font-bold">Mod Paparan Sahaja!</span> Anda sedang melihat data semester lepas. Fungsi kemasukan markah dilumpuhkan. Sila pilih Tahun Sesi dan Semester semasa untuk mengisi markah.
+                                </div>
+                            </div>
+
+                            <div class="bg-slate-50 p-4 rounded-xl border border-slate-200/80 max-w-lg">
+                                <label for="assessment-select" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">2. Pilih Penilaian untuk Diisi</label>
+                                <select id="assessment-select" class="block w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-medium text-slate-800 shadow-sm focus:border-blue-500 focus:ring-blue-500"></select>
+                            </div>
+
+                            <div id="mark-entry-area" class="hidden space-y-4">
+                                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-blue-50/60 p-4 rounded-xl border border-blue-100">
+                                    <div>
+                                        <h3 class="text-base sm:text-lg font-bold text-slate-800">Memasukkan Markah untuk: <span id="current-assessment-display" class="text-blue-600"></span></h3>
+                                        <p class="text-xs text-slate-500 mt-0.5">Tip: Anda boleh salin &amp; tampal (paste) lajur markah terus dari Excel/Google Sheets ke dalam ruangan pertama.</p>
+                                    </div>
+                                </div>
+
+                                <div class="overflow-x-auto rounded-xl border border-slate-200 shadow-sm">
+                                    <table class="min-w-full divide-y divide-slate-200">
+                                        <thead id="mark-entry-head" class="bg-slate-100/80"></thead>
+                                        <tbody id="mark-entry-body" class="bg-white divide-y divide-slate-100"></tbody>
+                                    </table>
+                                </div>
+
+                                <div class="pt-2 flex flex-wrap items-center gap-4">
+                                    <button id="save-marks-btn" class="bg-blue-600 text-white font-semibold py-2.5 px-5 rounded-xl hover:bg-blue-700 shadow-sm flex items-center transition cursor-pointer">
+                                        <i data-lucide="save" class="mr-2 h-4 w-4"></i>
+                                        Simpan Markah
+                                    </button>
+                                    <span id="save-status" class="text-emerald-700 bg-emerald-50 border border-emerald-200 px-3.5 py-1.5 rounded-xl text-sm font-semibold hidden flex items-center gap-2">
+                                        <i data-lucide="check-circle-2" class="h-4 w-4"></i> Markah telah disimpan!
+                                    </span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Tab 3: Laporan Kelas -->
+                        <div id="report-content-area" class="hidden space-y-5">
+                            <div class="border-b border-slate-200">
+                                <nav class="-mb-px flex space-x-6" aria-label="Tabs">
+                                    <button id="tab-report-pb-ups" class="whitespace-nowrap py-3 px-1 border-b-2 font-semibold text-sm text-blue-600 border-blue-600 transition-colors cursor-pointer">
+                                        Laporan PB &amp; UPS
+                                    </button>
+                                    <button id="tab-report-topikal" class="whitespace-nowrap py-3 px-1 border-b-2 font-semibold text-sm text-gray-500 hover:text-gray-700 hover:border-gray-300 border-transparent transition-colors cursor-pointer">
+                                        Laporan Ujian Topikal (ETR)
+                                    </button>
+                                </nav>
+                            </div>
+
+                            <div class="bg-slate-50 p-4 rounded-xl border border-slate-200/80 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                                <div>
+                                    <p class="text-sm text-slate-600">Paparan laporan untuk kelas <strong id="report-class-name" class="text-slate-900 font-bold"></strong></p>
+                                    <p class="text-xs text-slate-500 mt-0.5">Pensyarah Kelas: <strong id="report-lecturer" class="text-slate-800">—</strong></p>
+                                </div>
+                                <div class="flex flex-wrap gap-2">
+                                    <button id="download-pb-ups-xls-btn" type="button" class="bg-emerald-600 text-white text-xs sm:text-sm font-semibold py-2 px-3.5 rounded-xl hover:bg-emerald-700 shadow-sm flex items-center transition cursor-pointer">
+                                        <i data-lucide="file-spreadsheet" class="mr-1.5 h-4 w-4"></i>
+                                        Muat Turun PB &amp; UPS (.xls)
+                                    </button>
+                                    <button id="download-topikal-xls-btn" type="button" class="bg-emerald-600 text-white text-xs sm:text-sm font-semibold py-2 px-3.5 rounded-xl hover:bg-emerald-700 shadow-sm flex items-center transition cursor-pointer">
+                                        <i data-lucide="file-spreadsheet" class="mr-1.5 h-4 w-4"></i>
+                                        Muat Turun UT / ETR (.xls)
+                                    </button>
+                                    <button id="print-class-report-btn" class="bg-sky-600 text-white text-xs sm:text-sm font-semibold py-2 px-4 rounded-xl hover:bg-sky-700 shadow-sm flex items-center transition cursor-pointer">
+                                        <i data-lucide="printer" class="mr-1.5 h-4 w-4"></i>
+                                        Cetak Laporan Semasa
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div id="pb-ups-report-display" class="rounded-xl border border-slate-200 overflow-hidden shadow-sm">
+                                <!-- Laporan PB & UPS akan dipaparkan di sini -->
+                            </div>
+                            <div id="topikal-report-display" class="hidden">
+                                <!-- Laporan Ujian Topikal akan dipaparkan di sini -->
+                            </div>
+                        </div>
+                        
+                        <!-- Tab 4: Analisis Kelas -->
+                        <div id="class-analysis-content" class="hidden space-y-6">
+                            <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-200">
+                                <div>
+                                    <h3 class="text-lg font-bold text-slate-800">Analisis Kelas: <span id="class-analysis-title" class="text-blue-600"></span></h3>
+                                    <p class="text-xs text-slate-500">Ringkasan pencapaian mengikut Ujian Topikal dan taburan gred ETR</p>
+                                </div>
+                                <button id="print-class-analysis-btn" type="button" class="bg-sky-600 text-white text-sm font-semibold py-2 px-4 rounded-xl hover:bg-sky-700 shadow-sm flex items-center gap-2 transition cursor-pointer">
+                                    <i data-lucide="printer" class="h-4 w-4"></i>
+                                    Cetak Analisis (PDF)
+                                </button>
+                            </div>
+                            
+                            <div class="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm">
+                                <h4 class="text-base font-bold text-slate-800">Analisis Mengikut Ujian Topikal (UT)</h4>
+                                <p class="text-xs text-slate-500 mt-0.5">Jadual ini menunjukkan prestasi kelas anda bagi setiap Ujian Topikal.</p>
+                                <div class="overflow-x-auto mt-4 rounded-xl border border-slate-200">
+                                    <table class="min-w-full divide-y divide-slate-200">
+                                        <thead id="class-ut-analysis-head" class="bg-slate-50"></thead>
+                                        <tbody id="class-ut-analysis-body" class="bg-white divide-y divide-slate-200"></tbody>
+                                    </table>
+                                </div>
+                            </div>
+                            
+                            <div class="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm space-y-4">
+                                <div>
+                                    <h4 class="text-base font-bold text-slate-800">Taburan Gred ETR Kelas</h4>
+                                    <p class="text-xs text-slate-500 mt-0.5">Carta ini menunjukkan taburan gred ETR keseluruhan untuk kelas ini.</p>
+                                </div>
+                                <div id="grade-distribution-chart-class" class="mt-4 bg-slate-50/50 p-4 sm:p-6 rounded-xl border border-slate-200/70 min-h-[20rem]">
+                                    <!-- Carta Bar Menegak -->
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Tab 5: Analisis Unit (KU & Admin) -->
+                        <div id="analysis-content" class="hidden space-y-8">
+                            <div>
+                                <h3 class="text-lg font-bold text-slate-800">Analisis Prestasi Keseluruhan (Purata Program)</h3>
+                                <p class="text-xs text-slate-500 mt-0.5">Carta dan kad ringkasan ini menunjukkan purata pencapaian ETR dan PNGK bagi setiap program.</p>
+                                
+                                <div id="analysis-charts-container" class="grid grid-cols-1 md:grid-cols-2 gap-6 mt-5">
+                                    <!-- Carta akan dijana oleh JS di sini -->
+                                </div>
+                            </div>
+
+                            <div>
+                                <h3 class="text-lg font-bold text-slate-800">Taburan Gred ETR (Mengikut Program)</h3>
+                                <p class="text-xs text-slate-500 mt-0.5">Carta ini menunjukkan jumlah pelajar bagi setiap gred ETR di semua kelas seliaan anda.</p>
+                                <div class="flex flex-col gap-6 mt-5">
+                                    <!-- Carta 1: SES -->
+                                    <div class="bg-white p-5 sm:p-6 rounded-2xl border border-slate-200/80 shadow-sm">
+                                        <div class="flex items-center gap-2 mb-2">
+                                            <span class="w-2.5 h-2.5 rounded-full bg-indigo-600"></span>
+                                            <h4 class="text-base font-bold text-slate-800">Program Empat Semester (SES)</h4>
+                                        </div>
+                                        <div id="grade-distribution-chart-ses" class="mt-4 min-h-[18rem] w-full"></div>
+                                    </div>
+                                    <!-- Carta 2: SDS -->
+                                    <div class="bg-white p-5 sm:p-6 rounded-2xl border border-slate-200/80 shadow-sm">
+                                        <div class="flex items-center gap-2 mb-2">
+                                            <span class="w-2.5 h-2.5 rounded-full bg-emerald-600"></span>
+                                            <h4 class="text-base font-bold text-slate-800">Program Dua Semester (SDS)</h4>
+                                        </div>
+                                        <div id="grade-distribution-chart-sds" class="mt-4 min-h-[18rem] w-full"></div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Senarai pelajar gred C dan ke bawah: Admin sahaja -->
+                            <section id="admin-low-grade-panel" class="hidden bg-white rounded-2xl shadow-sm p-5 sm:p-6 border border-amber-200">
+                                <div class="flex flex-col md:flex-row md:items-start md:justify-between gap-3 pb-4 border-b border-amber-100">
+                                    <div>
+                                        <h3 class="text-lg font-bold text-slate-800 flex items-center gap-2">
+                                            <i data-lucide="shield-alert" class="h-5 w-5 text-amber-600"></i>
+                                            Senarai Pelajar Gred C dan ke Bawah
+                                        </h3>
+                                        <p class="text-xs text-slate-500 mt-0.5">Paparan terhad kepada Admin. Senarai ETR1 dan ETR2 dipaparkan secara berasingan.</p>
+                                    </div>
+                                    <div id="admin-low-grade-count" class="rounded-xl bg-amber-50 border border-amber-200 text-amber-800 px-4 py-2 text-xs sm:text-sm font-bold">0 pelajar</div>
+                                </div>
+                                <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mt-5">
+                                    <div>
+                                        <label for="admin-low-grade-class-filter" class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">Tapis kelas</label>
+                                        <select id="admin-low-grade-class-filter" class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2 text-sm shadow-sm">
+                                            <option value="all">Semua kelas</option>
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label for="admin-low-grade-search" class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">Cari nama / nombor matrik</label>
+                                        <input id="admin-low-grade-search" type="search" placeholder="Taip nama atau nombor matrik..." class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2 text-sm shadow-sm" />
+                                    </div>
+                                </div>
+                                <div class="grid grid-cols-1 xl:grid-cols-2 gap-6 mt-6">
+                                    <div class="min-w-0 bg-slate-50/50 p-4 rounded-xl border border-slate-200/80">
+                                        <div class="flex items-center justify-between mb-3">
+                                            <h4 class="font-bold text-sm text-blue-800">ETR1 — Gred C dan ke bawah</h4>
+                                            <span id="admin-low-grade-etr1-count" class="text-xs font-bold bg-blue-100 text-blue-800 px-2.5 py-0.5 rounded-full">0 pelajar</span>
+                                        </div>
+                                        <div class="overflow-x-auto rounded-lg border border-slate-200 bg-white">
+                                            <table class="min-w-full divide-y divide-slate-200 text-xs sm:text-sm">
+                                                <thead class="bg-blue-50"><tr>
+                                                    <th class="px-3 py-2.5 text-left font-bold text-slate-600">Bil.</th>
+                                                    <th class="px-3 py-2.5 text-left font-bold text-slate-600">Nama Pelajar</th>
+                                                    <th class="px-3 py-2.5 text-left font-bold text-slate-600">No. Matrik</th>
+                                                    <th class="px-3 py-2.5 text-left font-bold text-slate-600">Kelas</th>
+                                                    <th class="px-3 py-2.5 text-center font-bold text-slate-600">Markah</th>
+                                                    <th class="px-3 py-2.5 text-center font-bold text-slate-600">Gred</th>
+                                                </tr></thead>
+                                                <tbody id="admin-low-grade-etr1-body" class="bg-white divide-y divide-slate-100"></tbody>
+                                            </table>
+                                        </div>
+                                        <p id="admin-low-grade-etr1-empty" class="hidden text-xs text-slate-500 text-center py-5">Tiada pelajar bergred C dan ke bawah untuk ETR1.</p>
+                                    </div>
+                                    <div class="min-w-0 bg-slate-50/50 p-4 rounded-xl border border-slate-200/80">
+                                        <div class="flex items-center justify-between mb-3">
+                                            <h4 class="font-bold text-sm text-emerald-800">ETR2 — Gred C dan ke bawah</h4>
+                                            <span id="admin-low-grade-etr2-count" class="text-xs font-bold bg-emerald-100 text-emerald-800 px-2.5 py-0.5 rounded-full">0 pelajar</span>
+                                        </div>
+                                        <div class="overflow-x-auto rounded-lg border border-slate-200 bg-white">
+                                            <table class="min-w-full divide-y divide-slate-200 text-xs sm:text-sm">
+                                                <thead class="bg-emerald-50"><tr>
+                                                    <th class="px-3 py-2.5 text-left font-bold text-slate-600">Bil.</th>
+                                                    <th class="px-3 py-2.5 text-left font-bold text-slate-600">Nama Pelajar</th>
+                                                    <th class="px-3 py-2.5 text-left font-bold text-slate-600">No. Matrik</th>
+                                                    <th class="px-3 py-2.5 text-left font-bold text-slate-600">Kelas</th>
+                                                    <th class="px-3 py-2.5 text-center font-bold text-slate-600">Markah</th>
+                                                    <th class="px-3 py-2.5 text-center font-bold text-slate-600">Gred</th>
+                                                </tr></thead>
+                                                <tbody id="admin-low-grade-etr2-body" class="bg-white divide-y divide-slate-100"></tbody>
+                                            </table>
+                                        </div>
+                                        <p id="admin-low-grade-etr2-empty" class="hidden text-xs text-slate-500 text-center py-5">Tiada pelajar bergred C dan ke bawah untuk ETR2.</p>
+                                    </div>
+                                </div>
+                            </section>
+                        </div>
+
+                        <!-- Tab 6: Urus Data (Admin) -->
+                        <div id="admin-content" class="hidden space-y-8">
+                            <!-- Panel Konfigurasi Sistem -->
+                            <div class="bg-slate-50 p-5 sm:p-6 rounded-2xl border border-slate-200/80">
+                                <h3 class="text-base sm:text-lg font-bold text-slate-800 mb-4 flex items-center gap-2">
+                                    <span>⚙️ Konfigurasi Sistem</span>
+                                </h3>
+
+                                <div class="grid md:grid-cols-2 gap-4">
+                                    <div>
+                                        <label class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">
+                                            Tahun Akademik Semasa
+                                        </label>
+                                        <select id="config-year" class="block w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm shadow-sm"></select>
+                                    </div>
+
+                                    <div>
+                                        <label class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">
+                                            Semester Semasa
+                                        </label>
+                                        <select id="config-semester" class="block w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm shadow-sm">
+                                            <option value="1">Semester 1</option>
+                                            <option value="2">Semester 2</option>
+                                        </select>
+                                    </div>
+                                </div>
+
+                                <div class="mt-5 flex items-center gap-3">
+                                    <button id="save-config-btn" class="bg-indigo-600 text-white text-sm font-semibold py-2.5 px-5 rounded-xl hover:bg-indigo-700 shadow-sm transition cursor-pointer">
+                                        Simpan Tetapan Sistem
+                                    </button>
+                                    <span id="config-status" class="hidden text-emerald-600 text-sm font-semibold">
+                                        ✓ Tetapan berjaya disimpan
+                                    </span>
+                                </div>
+                            </div>
+
+                            <!-- Panel Konfigurasi Penilaian -->
+                            <div class="bg-white p-5 sm:p-6 rounded-2xl border border-slate-200/80 shadow-sm">
+                                <h3 class="text-base sm:text-lg font-bold text-slate-800 mb-4">
+                                    ⚙️ Konfigurasi Penilaian
+                                </h3>
+
+                                <div class="grid md:grid-cols-3 gap-4 mb-5">
+                                    <div>
+                                        <label class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">
+                                            Tahun Sesi
+                                        </label>
+                                        <select id="assessmentConfigYear" class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2 text-sm"></select>
+                                    </div>
+
+                                    <div>
+                                        <label class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">
+                                            Program
+                                        </label>
+                                        <select id="assessmentConfigProgram" class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2 text-sm">
+                                            <option value="SES">SES</option>
+                                            <option value="SDS">SDS</option>
+                                        </select>
+                                    </div>
+
+                                    <div>
+                                        <label class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">
+                                            Semester
+                                        </label>
+                                        <select id="assessmentConfigSemester" class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2 text-sm">
+                                            <option value="1">Semester 1</option>
+                                            <option value="2">Semester 2</option>
+                                        </select>
+                                    </div>
+                                </div>
+
+                                <div id="assessmentConfigContainer" class="space-y-4"></div>
+
+                                <!-- Modal Edit Penilaian -->
+                                <div id="assessmentEditModal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+                                    <div class="bg-white max-w-md w-full rounded-2xl shadow-2xl border border-slate-200 overflow-hidden">
+                                        <div class="px-6 py-4 bg-slate-900 text-white">
+                                            <h3 class="text-base font-bold">Edit Penilaian</h3>
+                                        </div>
+
+                                        <div class="p-6">
+                                            <input type="hidden" id="editAssessmentId">
+
+                                            <div class="space-y-4">
+                                                <div>
+                                                    <label class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1">Nama Penilaian</label>
+                                                    <input id="editAssessmentName" class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm">
+                                                </div>
+
+                                                <div>
+                                                    <label class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1">Markah Penuh</label>
+                                                    <input id="editAssessmentMarks" type="number" class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm">
+                                                </div>
+
+                                                <div>
+                                                    <label class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1">Weightage (%)</label>
+                                                    <input id="editAssessmentWeightage" type="number" class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm">
+                                                </div>
+
+                                                <div id="editAssessmentComponents" class="space-y-3 mt-4 pt-3 border-t border-slate-100"></div>
+                                            </div>
+
+                                            <div class="flex justify-end gap-2.5 mt-6 pt-4 border-t border-slate-100">
+                                                <button id="cancelAssessmentEdit" class="px-4 py-2 text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-xl transition cursor-pointer">
+                                                    Batal
+                                                </button>
+                                                <button id="saveAssessmentEdit" class="px-5 py-2 text-sm font-semibold bg-blue-600 hover:bg-blue-700 text-white rounded-xl shadow-sm transition cursor-pointer">
+                                                    Simpan
+                                                </button>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Mod Pentadbir: Urus Data Markah -->
+                            <div class="bg-white p-5 sm:p-6 rounded-2xl border border-slate-200/80 shadow-sm space-y-4">
+                                <div id="admin-disabled-warning" class="hidden p-4 text-sm text-amber-800 rounded-xl bg-amber-50 border border-amber-200" role="alert">
+                                    <span class="font-bold">Mod Paparan Sahaja!</span> Anda sedang melihat data semester lepas. Fungsi Admin dilumpuhkan. Sila pilih Tahun Sesi dan Semester semasa untuk mengurus data.
+                                </div>
+
+                                <div>
+                                    <h3 class="text-base sm:text-lg font-bold text-slate-800">Mod Pentadbir: Urus Data Markah</h3>
+                                    <p class="text-xs text-slate-500 mt-0.5">Anda boleh memilih mana-mana kelas dan program untuk melihat atau mengemas kini data markah.</p>
+                                </div>
+
+                                <div class="grid md:grid-cols-3 gap-4">
+                                    <div>
+                                        <label for="admin-program-select" class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">Pilih Program</label>
+                                        <select id="admin-program-select" class="block w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2 text-sm shadow-sm focus:border-blue-500 focus:ring-blue-500"></select>
+                                    </div>
+                                    <div>
+                                        <label for="admin-class-select" class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">Pilih Kelas</label>
+                                        <select id="admin-class-select" class="block w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2 text-sm shadow-sm focus:border-blue-500 focus:ring-blue-500"></select>
+                                    </div>
+                                </div>
+                                
+                                <div id="admin-mark-entry" class="mt-6 hidden space-y-4">
+                                     <div class="max-w-md">
+                                        <label for="admin-assessment-select" class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">Pilih Penilaian untuk Diisi</label>
+                                        <select id="admin-assessment-select" class="block w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2 text-sm shadow-sm focus:border-blue-500 focus:ring-blue-500"></select>
+                                    </div>
+                                    <div id="admin-mark-entry-area" class="mt-6 hidden space-y-4">
+                                        <h3 class="text-base font-bold text-slate-800">Memasukkan Markah untuk: <span id="admin-current-assessment-display" class="text-blue-600"></span></h3>
+                                        <div class="overflow-x-auto rounded-xl border border-slate-200 shadow-sm">
+                                            <table class="min-w-full divide-y divide-slate-200">
+                                                <thead id="admin-mark-entry-head" class="bg-slate-100/80"></thead>
+                                                <tbody id="admin-mark-entry-body" class="bg-white divide-y divide-slate-100"></tbody>
+                                            </table>
+                                        </div>
+                                        <div class="pt-2 flex items-center gap-4">
+                                            <button id="admin-save-marks-btn" class="bg-blue-600 text-white text-sm font-semibold py-2.5 px-5 rounded-xl hover:bg-blue-700 shadow-sm flex items-center transition cursor-pointer">
+                                                <i data-lucide="save" class="mr-2 h-4 w-4"></i>
+                                                Simpan Markah (Admin)
+                                            </button>
+                                             <span id="admin-save-status" class="text-emerald-700 bg-emerald-50 border border-emerald-200 px-3.5 py-1.5 rounded-xl text-sm font-semibold hidden flex items-center gap-2">
+                                                <i data-lucide="check-circle-2" class="h-4 w-4"></i> Markah telah disimpan!
+                                            </span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+            </main>
+        </div>
+
+        <!-- Footer Aplikasi -->
+        <footer class="bg-white border-t border-slate-200 py-4 mt-8">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
+                <p>&copy; 2026 Unit Kimia, Kolej Matrikulasi Melaka (KMM). Hak Cipta Terpelihara.</p>
+                <p>Sistem Pengurusan Markah PB &amp; UT</p>
+            </div>
+        </footer>
+    </div>
+    
+    <!-- Bahagian Khas untuk Cetakan -->
+    <div id="print-container" class="hidden print:block"></div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const { createClient } = supabase;
+
+            // =================================================================
+            // BAHAGIAN KONFIGURASI PENTADBIR (ADMIN)
+            // =================================================================
+            const SUPABASE_URL = 'https://whgkcuudnvuuhcldqyjf.supabase.co';
+            const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6IndoZ2tjdXVkbnZ1dWhjbGRxeWpmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjAxOTMzMDEsImV4cCI6MjA3NTc2OTMwMX0.UxQZAph8XZuqX2QKflKCseTTYR2kmO0uHZvvFou5hG4';
+            const SPREADSHEET_ID = '1lKpYPqQyv1J9Lnt1kgTrnaWy3G1JsSqJpMsOgyds2qo';
+            const API_KEY = 'AIzaSyASE0C8W5yhfcU8jsK8ziijEJKr4RCFrbA';
+            
+            let CURRENT_ACADEMIC_YEAR;
+            let CURRENT_SEMESTER;
+            // =================================================================
+
+            const supabaseClient = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+            async function loadSystemSettings() {
+                const { data, error } = await supabaseClient
+                    .from('system_settings')
+                    .select('*')
+                    .eq('id', 1)
+                    .single();
+
+                if (error) {
+                    console.error(error);
+                    alert("Gagal memuatkan tetapan sistem.");
+                    return false;
+                }
+
+                CURRENT_ACADEMIC_YEAR = data.current_academic_year;
+                CURRENT_SEMESTER = data.current_semester;
+                return true;
+            }
+
+            async function loadAssessmentStructures() {
+                const { data: settings, error: settingsError } =
+                    await supabaseClient
+                        .from('assessment_settings')
+                        .select('*')
+                        .order('academic_year')
+                        .order('programme')
+                        .order('semester')
+                        .order('category')
+                        .order('display_order');
+
+                if (settingsError) {
+                    console.error('Failed to load assessment settings:', settingsError);
+                    return false;
+                }
+
+                const { data: components, error: componentError } =
+                    await supabaseClient
+                        .from('assessment_components')
+                        .select('*')
+                        .order('display_order');
+
+                if (componentError) {
+                    console.error('Failed to load assessment components:', componentError);
+                    return false;
+                }
+
+                state.dbAssessmentStructures = transformAssessmentStructures(settings, components);
+                console.log('Assessment structures loaded:', state.dbAssessmentStructures);
+                return true;
+            }
+
+            function transformAssessmentStructures(settings, components) {
+                const result = {};
+
+                settings.forEach(setting => {
+                    const academicYear = setting.academic_year;
+                    const programme = setting.programme;
+                    const semester = setting.semester;
+
+                    if (!result[academicYear]) {
+                        result[academicYear] = {};
+                    }
+
+                    if (!result[academicYear][programme]) {
+                        result[academicYear][programme] = {};
+                    }
+
+                    if (!result[academicYear][programme][semester]) {
+                        result[academicYear][programme][semester] = {
+                            topikal: [],
+                            pb: [],
+                            ups: [],
+                            trial: []
+                        };
+                    }
+
+                    const assessment = {
+                        name: setting.assessment_code,
+                        fullName: setting.assessment_name,
+                        fullMarks: Number(setting.full_marks)
+                    };
+
+                    if (setting.weightage !== null) {
+                        assessment.weightage = Number(setting.weightage);
+                    }
+
+                    if (setting.is_component) {
+                        const relatedComponents = components.filter(
+                            component => component.assessment_setting_id === setting.id
+                        );
+
+                        assessment.components = {};
+
+                        relatedComponents.forEach(component => {
+                            assessment.components[component.component_name.toLowerCase()] = {
+                                label: component.component_name,
+                                max: Number(component.full_marks)
+                            };
+                        });
+                    }
+
+                    switch (setting.category) {
+                        case 'UT':
+                            result[academicYear][programme][semester].topikal.push(assessment);
+                            break;
+                        case 'PB':
+                            result[academicYear][programme][semester].pb.push(assessment);
+                            break;
+                        case 'UPS':
+                            result[academicYear][programme][semester].ups.push(assessment);
+                            break;
+                        case 'TRIAL':
+                            result[academicYear][programme][semester].trial.push(assessment);
+                            break;
+                    }
+                });
+
+                return result;
+            }
+
+            lucide.createIcons();
+
+            // Struktur Pemarkahan untuk kedua-dua program
+            const allAssessmentStructures = {
+              "SES": {
+                "1": { // SES Sem 1
+                  topikal: [
+                    { name: 'UT1', fullName: 'Ujian Topikal 1', fullMarks: 100 },
+                    { name: 'UT2', fullName: 'Ujian Topikal 2', fullMarks: 100 },
+                    { name: 'UT3', fullName: 'Ujian Topikal 3', fullMarks: 100 }
+                  ],
+                  pb: [
+                    { name: 'IA', fullName: 'Tugasan Individu', fullMarks: 50, weightage: 15, components: {essay: { label: 'Essay', max: 30 }, rubric: { label: 'Rubrik', max: 20 }}},
+                    { name: 'LA', fullName: 'Laporan Amali', fullMarks: 40, weightage: 15 },
+                    { name: 'KM', fullName: 'Kemahiran Manipulatif', fullMarks: 25, weightage: 10 }
+                  ],
+                  ups: [
+                    { name: 'UPS1', fullName: 'UPS 1', fullMarks: 9 },
+                    { name: 'UPS2', fullName: 'UPS 2', fullMarks: 11 },
+                    { name: 'UPS3', fullName: 'UPS 3', fullMarks: 10 }
+                  ],
+                  trial: [
+                    { name: 'Trial', fullName: 'Trial', fullMarks: 80, weightage: 40 }
+                  ]
+                },
+                "2": { // SES Sem 2
+                 topikal: [
+                    { name: 'UT1', fullName: 'Ujian Topikal 1', fullMarks: 100 },
+                    { name: 'UT2', fullName: 'Ujian Topikal 2', fullMarks: 100 },
+                    { name: 'UT3', fullName: 'Ujian Topikal 3', fullMarks: 100 }
+                  ],
+                  pb: [
+                    { name: 'IA', fullName: 'Tugasan Individu', fullMarks: 50, weightage: 15, components: {essay: { label: 'Essay', max: 30 }, rubric: { label: 'Rubrik', max: 20 }}},
+                    { name: 'LA', fullName: 'Laporan Amali', fullMarks: 40, weightage: 15 },
+                    { name: 'KM', fullName: 'Kemahiran Manipulatif', fullMarks: 25, weightage: 10 }
+                  ],
+                  ups: [
+                    { name: 'UPS1', fullName: 'UPS 1', fullMarks: 9 },
+                    { name: 'UPS2', fullName: 'UPS 2', fullMarks: 11 },
+                    { name: 'UPS3', fullName: 'UPS 3', fullMarks: 10 }
+                  ],
+                  trial: [
+                    { name: 'Trial', fullName: 'Trial', fullMarks: 100, weightage: 40 }
+                  ]
+                }
+              },
+              "SDS": {
+                "1": { // SDS Sem 1
+                  topikal: [
+                    { name: 'UT1', fullName: 'Ujian Topikal 1', fullMarks: 100 },
+                    { name: 'UT2', fullName: 'Ujian Topikal 2', fullMarks: 100 },
+                    { name: 'UT3', fullName: 'Ujian Topikal 3', fullMarks: 100 }
+                  ],
+                  pb: [
+                    { name: 'IA', fullName: 'Tugasan Individu', fullMarks: 90, weightage: 15, components: {essay: { label: 'Essay', max: 65 }, rubric: { label: 'Rubrik', max: 25 }}},
+                    { name: 'LA', fullName: 'Laporan Amali', fullMarks: 40, weightage: 15 },
+                    { name: 'KM', fullName: 'Kemahiran Manipulatif', fullMarks: 25, weightage: 10 }
+                  ],
+                  ups: [
+                    { name: 'UPS1', fullName: 'UPS 1', fullMarks: 17 },
+                    { name: 'UPS2', fullName: 'UPS 2', fullMarks: 16 },
+                    { name: 'UPS3', fullName: 'UPS 3', fullMarks: 13 }
+                  ],
+                  trial: [
+                    { name: 'Trial', fullName: 'Trial', fullMarks: 100, weightage: 40 }
+                  ]
+                },
+                "2": { // SDS Sem 2
+                  topikal: [
+                    { name: 'UT1', fullName: 'Ujian Topikal 1', fullMarks: 100 },
+                    { name: 'UT2', fullName: 'Ujian Topikal 2', fullMarks: 100 },
+                    { name: 'UT3', fullName: 'Ujian Topikal 3', fullMarks: 100 }
+                  ],
+                  pb: [
+                    { name: 'IA', fullName: 'Tugasan Individu', fullMarks: 90, weightage: 15, components: {essay: { label: 'Essay', max: 65 }, rubric: { label: 'Rubrik', max: 25 }}},
+                    { name: 'LA', fullName: 'Laporan Amali', fullMarks: 40, weightage: 15 },
+                    { name: 'KM', fullName: 'Kemahiran Manipulatif', fullMarks: 25, weightage: 10 }
+                  ],
+                  ups: [
+                    { name: 'UPS1', fullName: 'UPS 1', fullMarks: 17 },
+                    { name: 'UPS2', fullName: 'UPS 2', fullMarks: 16 },
+                    { name: 'UPS3', fullName: 'UPS 3', fullMarks: 13 }
+                  ],
+                  trial: [
+                    { name: 'Trial', fullName: 'Trial', fullMarks: 100, weightage: 40 }
+                  ]
+                }
+              }
+            };
+            
+            let currentAssessmentStructure = allAssessmentStructures.SES['1'];
+            let allAssessments = [];
+            
+            const totalWeightageUPS = 20;
+            const totalWeightageTopikal = 40;
+
+            // DOM References
+            const loginScreen = document.getElementById('login-screen');
+            const appScreen = document.getElementById('app-screen');
+            const emailEl = document.getElementById('email');
+            const passwordEl = document.getElementById('password');
+            const loginBtn = document.getElementById('login-btn');
+            const loginErrorEl = document.getElementById('login-error');
+            const logoutBtn = document.getElementById('logout-btn');
+
+            const connectionStatusEl = document.getElementById('connection-status');
+            const lecturerDisplayEl = document.getElementById('lecturer-display');
+            const programDisplayEl = document.getElementById('program-display');
+            const activeClassDisplayEl = document.getElementById('active-class-display');
+            const roleDisplayEl = document.getElementById('role-display');
+            const viewModeWrapper = document.getElementById('view-mode-wrapper');
+            const viewModeSelectEl = document.getElementById('view-mode-select');
+            const yearSelectEl = document.getElementById('year-select');
+            const semesterSelectEl = document.getElementById('semester-select');
+            const mainContentEl = document.getElementById('main-content');
+            
+            const tabDashboard = document.getElementById('tab-dashboard');
+            const tabEntry = document.getElementById('tab-entry');
+            const tabReport = document.getElementById('tab-report');
+            const tabAnalysis = document.getElementById('tab-analysis');
+            const tabClassAnalysis = document.getElementById('tab-class-analysis');
+            const tabAdmin = document.getElementById('tab-admin');
+            
+            const dashboardContent = document.getElementById('dashboard-content');
+            const entryContent = document.getElementById('entry-content');
+            const reportContentArea = document.getElementById('report-content-area');
+            const classAnalysisContent = document.getElementById('class-analysis-content');
+            const analysisContent = document.getElementById('analysis-content');
+            const adminContent = document.getElementById('admin-content');
+
+            const dashboardTableHeadSES = document.getElementById('dashboard-table-head-ses');
+            const dashboardTableBodySES = document.getElementById('dashboard-table-body-ses');
+            const dashboardTableHeadSDS = document.getElementById('dashboard-table-head-sds');
+            const dashboardTableBodySDS = document.getElementById('dashboard-table-body-sds');
+            const dashboardNoDataSES = document.getElementById('dashboard-no-data-ses');
+            const dashboardNoDataSDS = document.getElementById('dashboard-no-data-sds');
+
+            const analysisChartsContainer = document.getElementById('analysis-charts-container');
+            const classAnalysisTitle = document.getElementById('class-analysis-title');
+            const classUtAnalysisHead = document.getElementById('class-ut-analysis-head');
+            const classUtAnalysisBody = document.getElementById('class-ut-analysis-body');
+            
+            const reportClassNameEl = document.getElementById('report-class-name');
+            const reportLecturerNameEl = document.getElementById('report-lecturer');
+            const assessmentSelectEl = document.getElementById('assessment-select');
+            const markEntryArea = document.getElementById('mark-entry-area');
+            const entryDisabledWarning = document.getElementById('entry-disabled-warning');
+            const currentAssessmentDisplay = document.getElementById('current-assessment-display');
+            const markEntryHead = document.getElementById('mark-entry-head');
+            const markEntryBody = document.getElementById('mark-entry-body');
+            const saveMarksBtn = document.getElementById('save-marks-btn');
+            const saveStatusEl = document.getElementById('save-status');
+            const printClassReportBtn = document.getElementById('print-class-report-btn');
+            const downloadPbUpsXlsBtn = document.getElementById('download-pb-ups-xls-btn');
+            const downloadTopikalXlsBtn = document.getElementById('download-topikal-xls-btn');
+            const tabReportPbUps = document.getElementById('tab-report-pb-ups');
+            const tabReportTopikal = document.getElementById('tab-report-topikal');
+            const pbUpsReportDisplay = document.getElementById('pb-ups-report-display');
+            const topikalReportDisplay = document.getElementById('topikal-report-display');
+            const printContainer = document.getElementById('print-container');
+            const printClassAnalysisBtn = document.getElementById('print-class-analysis-btn');
+
+            // DOM Admin
+            const adminDisabledWarning = document.getElementById('admin-disabled-warning');
+            const adminProgramSelect = document.getElementById('admin-program-select');
+            const adminClassSelect = document.getElementById('admin-class-select');
+            const adminMarkEntry = document.getElementById('admin-mark-entry');
+            const adminAssessmentSelect = document.getElementById('admin-assessment-select');
+            const adminMarkEntryArea = document.getElementById('admin-mark-entry-area');
+            const adminCurrentAssessmentDisplay = document.getElementById('admin-current-assessment-display');
+            const adminMarkEntryHead = document.getElementById('admin-mark-entry-head');
+            const adminMarkEntryBody = document.getElementById('admin-mark-entry-body');
+            const adminSaveMarksBtn = document.getElementById('admin-save-marks-btn');
+            const adminSaveStatusEl = document.getElementById('admin-save-status');
+            const configYearEl = document.getElementById('config-year');
+            const configSemesterEl = document.getElementById('config-semester');
+            const saveConfigBtn = document.getElementById('save-config-btn');
+            const configStatusEl = document.getElementById('config-status');
+            const assessmentConfigYear = document.getElementById('assessmentConfigYear');
+            const assessmentConfigProgram = document.getElementById('assessmentConfigProgram');
+            const assessmentConfigSemester = document.getElementById('assessmentConfigSemester');
+            const assessmentConfigContainer = document.getElementById('assessmentConfigContainer');
+            const assessmentEditModal = document.getElementById('assessmentEditModal');
+            const editAssessmentId = document.getElementById('editAssessmentId');
+            const editAssessmentName = document.getElementById('editAssessmentName');
+            const editAssessmentMarks = document.getElementById('editAssessmentMarks');
+            const editAssessmentWeightage = document.getElementById('editAssessmentWeightage');
+            const cancelAssessmentEdit = document.getElementById('cancelAssessmentEdit');
+            const saveAssessmentEdit = document.getElementById('saveAssessmentEdit');
+            const editAssessmentComponents = document.getElementById('editAssessmentComponents');
+
+            let state = {
+                user: null, 
+                allLecturers: [],
+                allStudents: [], 
+                visibleClasses: {}, 
+                visibleLecturerClasses: [], 
+                scores: {}, 
+                currentClass: null,
+                currentProgram: null,
+                viewableYear: CURRENT_ACADEMIC_YEAR,
+                viewableSemester: CURRENT_SEMESTER,
+                isEditMode: true, 
+                viewMode: null,
+                dbAssessmentStructures: {}
+            };
+            let saveStatusTimeout;
+            let adminSaveStatusTimeout;
+            let channel; 
+            let pollingInterval;
+
+            function showSaveNotification(isAdmin = false) {
+                const el = isAdmin ? adminSaveStatusEl : saveStatusEl;
+                el.classList.remove('hidden');
+                clearTimeout(isAdmin ? adminSaveStatusTimeout : saveStatusTimeout);
+                const timeout = setTimeout(() => {
+                    el.classList.add('hidden');
+                }, 2000);
+                if (isAdmin) {
+                    adminSaveStatusTimeout = timeout;
+                } else {
+                    saveStatusTimeout = timeout;
+                }
+            }
+
+            async function saveScoresToSupabase(isAdmin = false) {
+                let classToSave = state.currentClass;
+                let programToSave = state.currentProgram; 
+                
+                if (isAdmin) {
+                    classToSave = adminClassSelect.value;
+                    programToSave = adminProgramSelect.value;
+                    if (!classToSave || !programToSave) {
+                        alert("Sila pilih program dan kelas dahulu.");
+                        return;
+                    }
+                } else {
+                    programToSave = state.classes[classToSave]?.program;
+                }
+
+                if (!classToSave || !programToSave) return;
+                if (SUPABASE_URL === 'URL_PROJEK_SUPABASE_ANDA') {
+                    alert('Sila masukkan URL dan Kunci Supabase di dalam kod sumber.');
+                    return;
+                }
+                
+                const scoresToSave = state.scores[classToSave] || {};
+                
+                const { data, error: selectError } = await supabaseClient
+                    .from('scores')
+                    .select('class_name')
+                    .eq('class_name', classToSave)
+                    .eq('program', programToSave)
+                    .eq('academic_year', state.viewableYear)
+                    .eq('semester', state.viewableSemester)
+                    .single();
+
+                if (selectError && selectError.code !== 'PGRST116') { 
+                    console.error('Error checking data:', selectError);
+                    alert(`Ralat: ${selectError.message}`);
+                    return;
+                }
+
+                if (data) {
+                    const { error: updateError } = await supabaseClient
+                        .from('scores')
+                        .update({ scores_data: scoresToSave })
+                        .eq('class_name', classToSave)
+                        .eq('program', programToSave)
+                        .eq('academic_year', state.viewableYear)
+                        .eq('semester', state.viewableSemester);
+                    
+                    if (updateError) {
+                        console.error('Error updating:', updateError);
+                        alert(`Ralat mengemas kini: ${updateError.message}`);
+                    } else {
+                        showSaveNotification(isAdmin);
+                    }
+                } else {
+                    const { error: insertError } = await supabaseClient
+                        .from('scores')
+                        .insert({ 
+                            class_name: classToSave, 
+                            program: programToSave,
+                            academic_year: state.viewableYear,
+                            semester: state.viewableSemester,
+                            scores_data: scoresToSave 
+                        });
+
+                    if (insertError) {
+                        console.error('Error inserting:', insertError);
+                        alert(`Ralat memasukkan data: ${insertError.message}`);
+                    } else {
+                        showSaveNotification(isAdmin);
+                    }
+                }
+            }
+            
+            async function loadAndListenToScores() {
+                if (channel) {
+                    try { supabaseClient.removeChannel(channel); } catch (e) {}
+                    channel = null;
+                }
+                if (pollingInterval) {
+                    clearInterval(pollingInterval);
+                    pollingInterval = null;
+                }
+                if (!state.user) return;
+                if (SUPABASE_URL === 'URL_PROJEK_SUPABASE_ANDA') return;
+
+                async function fetchScoresOnly() {
+                    let query = supabaseClient
+                        .from('scores')
+                        .select('class_name, program, scores_data')
+                        .eq('academic_year', state.viewableYear)
+                        .eq('semester', state.viewableSemester);
+                    
+                    if (state.viewMode === 'pensyarah') {
+                        query = query.in('class_name', state.lecturerDetails.KelasDiajar);
+                    }
+
+                    const { data, error } = await query;
+
+                    if (error) {
+                        console.error("Error fetching scores:", error);
+                    } else {
+                        state.scores = {};
+                        data.forEach(row => {
+                            state.scores[row.class_name] = row.scores_data || {};
+                        });
+                        console.log(`Markah untuk ${state.viewableYear} Sem ${state.viewableSemester} telah dimuat turun.`);
+                    }
+
+                    renderDashboard();
+                    renderMarkEntryTable();
+                    if(!reportContentArea.classList.contains('hidden')) {
+                        renderAllClassReports();
+                    }
+                    if(!analysisContent.classList.contains('hidden')) {
+                        renderAnalysisTable();
+                    }
+                    if(!classAnalysisContent.classList.contains('hidden')) {
+                        renderClassAnalysis();
+                    }
+                }
+
+                await fetchScoresOnly();
+
+                // 2. Dengar perubahan data (dengan perlindungan terhadap sekatan WebSocket di Canvas)
+                const isWebSocketAllowed = typeof WebSocket !== 'undefined' && !window.location.href.startsWith('blob:');
+                if (isWebSocketAllowed) {
+                    try {
+                        channel = supabaseClient.channel(`scores_channel`)
+                            .on('postgres_changes', {
+                                event: '*',
+                                schema: 'public',
+                                table: 'scores',
+                                filter: `academic_year=eq.${state.viewableYear}&semester=eq.${state.viewableSemester}`
+                            }, payload => {
+                                console.log('Perubahan diterima dari Supabase!', payload);
+                                if (payload.new) {
+                                    if (state.visibleLecturerClasses.includes(payload.new.class_name)) {
+                                        state.scores[payload.new.class_name] = payload.new.scores_data || {};
+                                        renderDashboard();
+                                        renderMarkEntryTable();
+                                        renderAnalysisTable();
+                                        if(!classAnalysisContent.classList.contains('hidden')) {
+                                            renderClassAnalysis();
+                                        }
+                                        if(!reportContentArea.classList.contains('hidden')) {
+                                            renderAllClassReports();
+                                        }
+                                    }
+                                }
+                            })
+                            .subscribe((status, err) => {
+                                if (err) {
+                                    console.warn('Supabase Realtime tidak tersedia, bertukar ke mod kemas kini berkala:', err.message);
+                                }
+                            });
+                    } catch (wsErr) {
+                        console.warn('WebSocket disekat oleh persekitaran pratonton:', wsErr.message);
+                    }
+                } else {
+                    // Sandaran penyegerakan berkala setiap 30 saat untuk persekitaran tanpa WebSocket (seperti pratonton Canvas)
+                    pollingInterval = setInterval(() => {
+                        if (document.activeElement && (document.activeElement.classList.contains('score-input') || document.activeElement.classList.contains('ia-input'))) {
+                            return; // Elakkan gangguan semasa pensyarah sedang menaip markah
+                        }
+                        fetchScoresOnly();
+                    }, 30000);
+                }
+            }
+            
+            async function fetchDataFromSheet(sheetName) {
+                if (SUPABASE_URL === 'URL_PROJEK_SUPABASE_ANDA') return [];
+                
+                const url = `https://sheets.googleapis.com/v4/spreadsheets/${SPREADSHEET_ID}/values/${sheetName}?key=${API_KEY}`;
+                try {
+                    const response = await fetch(url);
+                    if (!response.ok) throw new Error(`Ralat Rangkaian: ${response.statusText}`);
+                    const data = await response.json();
+                    if (!data.values || data.values.length < 2) return [];
+                    const headers = data.values[0];
+                    const rows = data.values.slice(1);
+                    return rows.map(row => {
+                        let obj = {};
+                        headers.forEach((header, index) => { obj[header] = row[index]; });
+                        return obj;
+                    });
+                } catch (error) {
+                    console.error(`Gagal memuat turun data dari sheet "${sheetName}":`, error);
+                    connectionStatusEl.textContent = `Status: Gagal muat turun data. Ralat: ${error.message}`;
+                    connectionStatusEl.className = 'text-xs text-rose-300 font-semibold';
+                    return null;
+                }
+            }
+
+            async function initializeAndFetchData(user) {
+                connectionStatusEl.textContent = 'Status: Sedang memuat turun data...';
+                connectionStatusEl.className = 'text-xs text-amber-300 font-medium';
+                
+                const { data: profile, error: profileError } = await supabaseClient
+                    .from('profiles')
+                    .select('full_name, role')
+                    .eq('id', user.id)
+                    .single();
+
+                if (profileError || !profile) {
+                    connectionStatusEl.textContent = 'Status: Ralat! Profil pengguna tidak ditemui di Supabase.';
+                    connectionStatusEl.className = 'text-xs text-rose-300 font-semibold';
+                    await supabaseClient.auth.signOut();
+                    return;
+                }
+
+                state.user = { uid: user.id, email: user.email, ...profile };
+                state.viewMode = localStorage.getItem('viewMode_v13') || state.user.role;
+                
+                const allLecturers = await fetchDataFromSheet('SenaraiPensyarah');
+                if (!allLecturers) return;
+                const allStudents = await fetchDataFromSheet('SenaraiPelajar');
+                if (!allStudents) return;
+
+                state.allLecturers = allLecturers;
+                state.allStudents = allStudents;
+                
+                const userClasses = [...new Set(allLecturers
+                    .filter(L => L.Email === user.email)
+                    .map(row => row.KelasDiajar.trim())
+                )];
+
+                const userProgram = allLecturers.find(l => l.Email === user.email)?.Program || 'Semua';
+                
+                state.lecturerDetails = {
+                    NamaPensyarah: state.user.full_name,
+                    Email: state.user.email,
+                    KelasDiajar: userClasses,
+                    Program: userProgram 
+                };
+
+                const allYears = [...new Set(state.allLecturers.map(l => l.TahunAkademik))].sort().reverse();
+                yearSelectEl.innerHTML = '';
+
+                generateAcademicSessions(CURRENT_ACADEMIC_YEAR)
+                    .forEach(session => {
+                        yearSelectEl.add(new Option(session, session));
+                    });
+
+                yearSelectEl.value = state.viewableYear;
+               
+                if (allYears.length === 0) {
+                    yearSelectEl.add(new Option(CURRENT_ACADEMIC_YEAR, CURRENT_ACADEMIC_YEAR));
+                } 
+                yearSelectEl.value = yearSelectEl.querySelector(`option[value="${CURRENT_ACADEMIC_YEAR}"]`) ? CURRENT_ACADEMIC_YEAR : yearSelectEl.options[0].value;
+                semesterSelectEl.value = CURRENT_SEMESTER;
+                
+                connectionStatusEl.textContent = 'Status: Data berjaya dimuat turun!';
+                connectionStatusEl.className = 'text-xs text-emerald-300 font-medium';
+                
+                console.log('DEBUG: state summary after init:', {
+                    userEmail: user.email,
+                    userRole: state.user?.role,
+                    lecturerDetails: state.lecturerDetails,
+                    lecturersCount: state.allLecturers?.length,
+                    studentsCount: state.allStudents?.length
+                });
+
+                await renderApp();
+            }
+
+            async function renderApp() {
+                mainContentEl.classList.remove('hidden');
+                lecturerDisplayEl.textContent = state.user.full_name;
+                programDisplayEl.textContent = state.lecturerDetails.Program;
+                roleDisplayEl.textContent = state.user.role.charAt(0).toUpperCase() + state.user.role.slice(1);
+                
+                renderViewModeSelector();
+
+                if (state.user.role === 'admin' || state.user.role === 'ketua_unit') {
+                    tabAnalysis.classList.remove('hidden');
+                }
+                if (state.user.role === 'admin') {
+                    tabAdmin.classList.remove('hidden');
+                }
+
+                const lastClass = localStorage.getItem('currentClass_supabase_v1');
+                if(lastClass && state.visibleLecturerClasses.includes(lastClass)) {
+                    state.currentClass = lastClass;
+                } else {
+                    state.currentClass = null;
+                }
+                
+                await filterDataAndView();
+
+                if (state.user.role === 'admin') {
+                    renderAdminTab();
+                }
+            }
+            
+            function renderViewModeSelector() {
+                if (state.user.role === 'pensyarah') {
+                    viewModeWrapper.classList.add('hidden');
+                    return;
+                }
+                
+                viewModeWrapper.classList.remove('hidden');
+                viewModeSelectEl.innerHTML = '';
+                
+                if (state.user.role === 'admin') {
+                    viewModeSelectEl.add(new Option("Paparan Admin (Semua)", "admin"));
+                }
+                viewModeSelectEl.add(new Option("Paparan Ketua Unit (Semua)", "ketua_unit"));
+                viewModeSelectEl.add(new Option("Paparan Pensyarah (Kelas Saya)", "pensyarah"));
+                
+                viewModeSelectEl.value = state.viewMode;
+            }
+
+            function updateActiveClassDisplay() {
+                if (state.currentClass) {
+                    activeClassDisplayEl.textContent = state.currentClass;
+                } else {
+                    activeClassDisplayEl.textContent = '-- Sila pilih dari dashboard --';
+                }
+            }
+
+            function getAssessmentStructure(program, semester, academicYear = state.viewableYear) {
+                const dbStructure =
+                    state.dbAssessmentStructures
+                        ?.[academicYear]
+                        ?.[program]
+                        ?.[semester];
+
+                if (dbStructure) {
+                    return dbStructure;
+                }
+
+                console.warn(`No DB assessment structure for ${academicYear} / ${program} / Sem ${semester}`);
+
+                return (
+                    allAssessmentStructures?.[program]?.[semester]
+                    || allAssessmentStructures.SES['1']
+                );
+            }
+            
+            function renderAssessmentSelector() {
+                let programForStructure = state.lecturerDetails.Program;
+                if (state.currentClass) {
+                    programForStructure = state.classes[state.currentClass]?.program;
+                } else if (state.viewMode !== 'pensyarah') {
+                    programForStructure = 'SES';
+                }
+
+                currentAssessmentStructure = getAssessmentStructure(programForStructure, state.viewableSemester);
+                allAssessments = [ ...currentAssessmentStructure.topikal, ...currentAssessmentStructure.pb, ...currentAssessmentStructure.ups ];
+                if (currentAssessmentStructure.trial) {
+                    allAssessments.push(...currentAssessmentStructure.trial);
+                }
+                assessmentSelectEl.innerHTML = '<option value="">-- Pilih Penilaian --</option>';
+                allAssessments.forEach(ass => {
+                    const option = document.createElement('option');
+                    option.value = ass.name;
+                    option.textContent = `${ass.fullName} (Markah Penuh: ${ass.fullMarks})`;
+                    assessmentSelectEl.appendChild(option);
+                });
+                markEntryArea.classList.add('hidden');
+            }
+
+            function renderAssessmentConfigViewer() {
+                if (
+                    !assessmentConfigYear ||
+                    !assessmentConfigProgram ||
+                    !assessmentConfigSemester ||
+                    !assessmentConfigContainer
+                ) return;
+
+                const academicYear = assessmentConfigYear.value;
+                const programme = assessmentConfigProgram.value;
+                const semester = assessmentConfigSemester.value;
+
+                const structure =
+                    state.dbAssessmentStructures
+                        ?.[academicYear]
+                        ?.[programme]
+                        ?.[semester];
+
+                if (!structure) {
+                    assessmentConfigContainer.innerHTML = `
+                        <p class="text-sm text-slate-500 italic bg-slate-50 p-4 rounded-xl border border-slate-200">
+                            Tiada konfigurasi dijumpai untuk
+                            ${academicYear} / ${programme} / Semester ${semester}.
+                        </p>
+                    `;
+                    return;
+                }
+
+                const sections = [
+                    { title: 'UJIAN TOPIKAL', items: structure.topikal || [] },
+                    { title: 'PENILAIAN BERTERUSAN', items: structure.pb || [] },
+                    { title: 'UPS', items: structure.ups || [] },
+                    { title: 'SMARTCHEM', items: structure.trial || [] }
+                ];
+
+                assessmentConfigContainer.innerHTML = '';
+
+                sections.forEach(section => {
+                    if (section.items.length === 0) return;
+
+                    let html = `
+                        <div class="bg-slate-50 rounded-xl p-4 border border-slate-200/80">
+                            <h4 class="text-xs font-bold uppercase tracking-wider text-slate-600 mb-3">
+                                ${section.title}
+                            </h4>
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    `;
+
+                    section.items.forEach(item => {
+                        html += `
+                            <div class="border border-slate-200 rounded-xl p-3.5 bg-white shadow-sm">
+                                <div class="flex justify-between items-start gap-2">
+                                    <div>
+                                        <div class="font-bold text-sm text-slate-800">
+                                            ${item.name} – ${item.fullName}
+                                        </div>
+                                        <div class="text-xs text-slate-500 mt-0.5">
+                                            Markah: <span class="font-semibold text-slate-700">${item.fullMarks}</span>
+                                            ${item.weightage !== undefined ? ` | Weightage: <span class="font-semibold text-indigo-600">${item.weightage}%</span>` : ''}
+                                        </div>
+                                    </div>
+                                    <button
+                                        class="edit-assessment-btn px-3 py-1.5 text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white rounded-lg transition cursor-pointer shrink-0"
+                                        data-year="${academicYear}"
+                                        data-program="${programme}"
+                                        data-semester="${semester}"
+                                        data-code="${item.name}">
+                                        Edit
+                                    </button>
+                                </div>
+                        `;
+
+                        if (item.components) {
+                            html += `<div class="mt-2.5 pt-2 border-t border-slate-100 ml-2 space-y-1 text-xs text-slate-600">`;
+                            Object.values(item.components).forEach(component => {
+                                html += `<div>↳ ${component.label} <span class="font-semibold">(/ ${component.max})</span></div>`;
+                            });
+                            html += `</div>`;
+                        }
+
+                        html += `</div>`;
+                    });
+
+                    html += `</div></div>`;
+                    assessmentConfigContainer.innerHTML += html;
+                });
+
+                assessmentConfigContainer
+                    .querySelectorAll('.edit-assessment-btn')
+                    .forEach(btn => {
+                        btn.onclick = async () => {
+                            const academicYear = btn.dataset.year;
+                            const code = btn.dataset.code;
+                            const programme = btn.dataset.program;
+                            const semester = btn.dataset.semester;
+
+                            const { data } = await supabaseClient
+                                .from('assessment_settings')
+                                .select('*')
+                                .eq('academic_year', academicYear)
+                                .eq('programme', programme)
+                                .eq('semester', semester)
+                                .eq('assessment_code', code)
+                                .single();
+
+                            if (!data) return;
+                            editAssessmentComponents.innerHTML = '';
+
+                            const { data: componentData } = await supabaseClient
+                                .from('assessment_components')
+                                .select('*')
+                                .eq('assessment_setting_id', data.id)
+                                .order('display_order');
+
+                            if (componentData?.length) {
+                                componentData.forEach(component => {
+                                    editAssessmentComponents.innerHTML += `
+                                        <div>
+                                            <label class="block text-xs font-semibold text-slate-700 mb-1">
+                                                ${component.component_name}
+                                            </label>
+                                            <input
+                                                type="number"
+                                                class="component-max-input w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                                                data-component-id="${component.id}"
+                                                value="${component.full_marks}">
+                                        </div>
+                                    `;
+                                });
+                            }
+
+                            editAssessmentId.value = data.id;
+                            editAssessmentName.value = data.assessment_name;
+                            editAssessmentMarks.value = data.full_marks;
+                            editAssessmentWeightage.value = data.weightage ?? '';
+
+                            assessmentEditModal.classList.remove('hidden');
+                        };
+                    });
+            }
+
+            function renderMarkEntryTable() {
+                const assessmentName = assessmentSelectEl.value;
+                if (!assessmentName || !state.currentClass) {
+                    markEntryArea.classList.add('hidden');
+                    return;
+                }
+                const assessment = allAssessments.find(a => a.name === assessmentName);
+                if (!assessment) {
+                    console.error(`Assessment ${assessmentName} not found in structure.`);
+                    markEntryArea.classList.add('hidden');
+                    return;
+                }
+
+                currentAssessmentDisplay.textContent = assessment.fullName;
+                if (assessment.components && Object.keys(assessment.components).length > 0) {
+                    markEntryHead.innerHTML = `<tr><th class="px-4 py-3.5 text-left text-xs font-bold text-slate-600 uppercase tracking-wider">Bil.</th><th class="px-4 py-3.5 text-left text-xs font-bold text-slate-600 uppercase tracking-wider">Nama Pelajar</th><th class="px-4 py-3.5 text-left text-xs font-bold text-slate-600 uppercase tracking-wider">No. Matrik</th>${Object.values(assessment.components)
+                        .map(c => `<th class="px-4 py-3.5 text-left text-xs font-bold text-slate-600 uppercase tracking-wider">${c.label} (/ ${c.max})</th>`)
+                        .join('')}
+                        <th class="px-4 py-3.5 text-left text-xs font-bold text-indigo-700 uppercase tracking-wider">Jumlah (/ ${assessment.fullMarks})</th></tr>`;
+                } else {
+                    markEntryHead.innerHTML = `
+                        <tr>
+                            <th class="px-4 py-3.5 text-left text-xs font-bold text-slate-600 uppercase tracking-wider">Bil.</th>
+                            <th class="px-4 py-3.5 text-left text-xs font-bold text-slate-600 uppercase tracking-wider">Nama Pelajar</th>
+                            <th class="px-4 py-3.5 text-left text-xs font-bold text-slate-600 uppercase tracking-wider">No. Matrik</th>
+                            <th class="px-4 py-3.5 text-left text-xs font-bold text-blue-700 uppercase tracking-wider">Markah (/ ${assessment.fullMarks})</th>
+                        </tr>`;
+                }
+
+                markEntryBody.innerHTML = '';
+                const students = state.classes[state.currentClass]?.students || [];
+                const classScores = state.scores[state.currentClass] || {};
+                
+                students.forEach((student, index) => {
+                    const studentScores = classScores[student.NoMatrik] || {};
+                    const iaData = studentScores[assessment.name] || {};
+                    const row = document.createElement('tr');
+                    row.className = 'hover:bg-slate-50/80 transition-colors';
+                    
+                    if (assessment.components && Object.keys(assessment.components).length > 0) {
+                        const componentInputs = Object.entries(assessment.components)
+                            .map(([key, comp]) => `
+                                <td class="px-4 py-3">
+                                    <input type="number"
+                                        class="ia-input w-20 rounded-lg border-slate-300"
+                                        data-assessment="${assessment.name}"
+                                        data-component="${key}"
+                                        data-student-matric="${student.NoMatrik}"
+                                        data-max="${comp.max}"
+                                        value="${iaData[key] ?? ''}"
+                                        ${!state.isEditMode ? 'disabled' : ''}>
+                                </td>
+                            `).join('');
+
+                        row.innerHTML = `
+                            <td class="px-4 py-3 text-sm text-slate-500">${index + 1}</td>
+                            <td class="px-4 py-3 text-sm font-semibold text-slate-800">${student.NamaPelajar}</td>
+                            <td class="px-4 py-3 text-xs font-mono text-slate-500">${student.NoMatrik}</td>
+                            ${componentInputs}
+                            <td class="px-4 py-3 text-sm font-bold text-indigo-700 ia-total">
+                                ${iaData.total ?? ''}
+                            </td>
+                        `;
+                    } else {
+                        const score =
+                            studentScores[assessment.name] === null ||
+                            studentScores[assessment.name] === undefined
+                                ? ''
+                                : studentScores[assessment.name];
+
+                        row.innerHTML = `
+                            <td class="px-4 py-3 text-sm text-slate-500">${index + 1}</td>
+                            <td class="px-4 py-3 text-sm font-semibold text-slate-800">${student.NamaPelajar}</td>
+                            <td class="px-4 py-3 text-xs font-mono text-slate-500">${student.NoMatrik}</td>
+                            <td class="px-4 py-3">
+                                <input type="number"
+                                    class="score-input w-24 rounded-lg border-slate-300"
+                                    data-student-matric="${student.NoMatrik}"
+                                    value="${score}"
+                                    ${!state.isEditMode ? 'disabled' : ''}>
+                            </td>
+                        `;
+                    }
+
+                    markEntryBody.appendChild(row);
+                });
+                markEntryArea.classList.remove('hidden');
+
+                if (assessment.components) {
+                    markEntryBody.querySelectorAll('.ia-input').forEach(input => {
+                        input.addEventListener('input', e => {
+                            const row = e.target.closest('tr');
+                            const matrik = e.target.dataset.studentMatric;
+                            const assName = e.target.dataset.assessment;
+
+                            let total = 0;
+                            const iaResult = {};
+
+                            Object.entries(assessment.components).forEach(([key, comp]) => {
+                                const el = row.querySelector(`[data-component="${key}"]`);
+                                let val = Number(el.value || 0);
+
+                                val = Math.min(val, comp.max);
+                                el.value = val;
+
+                                iaResult[key] = val;
+                                total += val;
+                            });
+
+                            iaResult.total = total;
+                            row.querySelector('.ia-total').textContent = total;
+
+                            state.scores[state.currentClass] ??= {};
+                            state.scores[state.currentClass][matrik] ??= {};
+                            state.scores[state.currentClass][matrik][assName] = iaResult;
+                        });
+                    });
+                }
+
+                saveMarksBtn.disabled = !state.isEditMode;
+            }
+            
+            function getGradeInfo(score) {
+                if (score >= 80) return { grade: 'A', point: 4.00, status: 'LULUS' };
+                if (score >= 75) return { grade: 'A-', point: 3.67, status: 'LULUS' };
+                if (score >= 70) return { grade: 'B+', point: 3.33, status: 'LULUS' };
+                if (score >= 65) return { grade: 'B', point: 3.00, status: 'LULUS' };
+                if (score >= 60) return { grade: 'B-', point: 2.67, status: 'LULUS' };
+                if (score >= 55) return { grade: 'C+', point: 2.33, status: 'LULUS' };
+                if (score >= 50) return { grade: 'C', point: 2.00, status: 'LULUS' };
+                if (score >= 45) return { grade: 'C-', point: 1.67, status: 'GAGAL' };
+                if (score >= 40) return { grade: 'D+', point: 1.33, status: 'GAGAL' };
+                if (score >= 35) return { grade: 'D', point: 1.00, status: 'GAGAL' };
+                return { grade: 'F', point: 0.00, status: 'GAGAL' };
+            }
+
+            function calculateScores(
+                className,
+                studentMatric,
+                program,
+                semester,
+                academicYear = state.viewableYear
+            ) {
+                const classScores = state.scores[className] || {};
+                const studentScores = classScores[studentMatric] || {};
+
+                const structure = getAssessmentStructure(program, semester, academicYear);
+
+                let pbTotal = 0;
+
+                structure.pb.forEach(ass => {
+                    let raw = 0;
+
+                    if (ass.components) {
+                        raw = Number(studentScores[ass.name]?.total || 0);
+                    } else {
+                        raw = Number(studentScores[ass.name] || 0);
+                    }
+
+                    const componentMark = (raw / ass.fullMarks) * ass.weightage;
+                    const roundedComponentMark = Number(componentMark.toFixed(1));
+                    pbTotal += roundedComponentMark;
+                });
+
+                pbTotal = Number(pbTotal.toFixed(1));
+
+                let totalUpsScore = 0, totalUpsFull = 0;
+                structure.ups.forEach(ass => {
+                    const s = parseFloat(studentScores[ass.name]);
+                    if (!isNaN(s)) { totalUpsScore += s; totalUpsFull += ass.fullMarks; }
+                });
+                const ups = totalUpsFull > 0 ? (totalUpsScore / totalUpsFull) * 20 : 0;
+
+                let topikalPctSum = 0, topikalCount = 0;
+                structure.topikal.forEach(ass => {
+                    const s = parseFloat(studentScores[ass.name]);
+                    if (!isNaN(s)) { topikalPctSum += s; topikalCount += ass.fullMarks; }
+                });
+                const topikal = topikalCount > 0 ? (topikalPctSum / topikalCount) * 40 : 0;
+
+                let trial = 0;
+                if (structure.trial && structure.trial.length > 0) {
+                    const t = structure.trial[0];
+                    const s = parseFloat(studentScores[t.name]);
+                    if (!isNaN(s)) trial = (s / t.fullMarks) * t.weightage;
+                }
+
+                const pb = pbTotal;
+                const etr1 = topikal + pb + ups;
+                const etr2 = trial + pb + ups;
+                const etrAvg = (etr1 + etr2) / 2;
+
+                const grade1 = getGradeInfo(etr1);
+                const grade2 = getGradeInfo(etr2);
+                const gradeAvg = getGradeInfo(etrAvg);
+
+                return { pb, ups, topikal, trial, etr1, etr2, etrAvg, grade1, grade2, gradeAvg };
+            }
+
+            function renderAllClassReports() {
+                if (!state.currentClass || !state.classes[state.currentClass]) {
+                    pbUpsReportDisplay.innerHTML = '<p class="text-slate-500 p-4">Sila pilih kelas untuk memaparkan laporan.</p>';
+                    topikalReportDisplay.innerHTML = '<p class="text-slate-500 p-4">Sila pilih kelas untuk memaparkan laporan.</p>';
+                    return;
+                }
+
+                reportClassNameEl.textContent = state.currentClass;
+                if (state.lecturerDetails && state.lecturerDetails.NamaPensyarah) {
+                    reportLecturerNameEl.textContent = state.lecturerDetails.NamaPensyarah;
+                } else {
+                    reportLecturerNameEl.textContent = state.user.full_name;
+                }
+
+                const currentClassData = state.classes[state.currentClass];
+                const students = currentClassData.students || [];
+                const program = currentClassData.program;
+                const semester = state.viewableSemester;
+                const structure = getAssessmentStructure(program, semester) || {};
+                const classScores = state.scores[state.currentClass] || {};
+                const lecturerName = currentClassData.lecturer || '—';
+
+                const reportLecturerEl = document.getElementById('report-lecturer');
+                if (reportLecturerEl) reportLecturerEl.textContent = lecturerName;
+
+                let pbUpsHeader = `<thead class="text-xs text-slate-700 uppercase bg-slate-100/90 border-b border-slate-200"><tr><th class="px-3 py-3 font-bold">Bil</th><th class="px-3 py-3 font-bold">Nama</th>`;
+                (structure.pb || []).forEach(a => {
+                    if (a.components) {
+                        Object.values(a.components).forEach(c => {
+                            pbUpsHeader += `<th class="px-3 py-3 font-bold">${a.name}-${c.label}</th>`;
+                        });
+                        pbUpsHeader += `<th class="px-3 py-3 font-bold">${a.name}-Jumlah</th>`;
+                    } else {
+                        pbUpsHeader += `<th class="px-3 py-3 font-bold">${a.name}</th>`;
+                    }
+                });
+
+                (structure.ups || []).forEach(a => pbUpsHeader += `<th class="px-3 py-3 font-bold">${a.name}</th>`);
+                
+                pbUpsHeader += `<th class="px-3 py-3 font-bold text-blue-700 bg-blue-50/70">PB(40%)</th><th class="px-3 py-3 font-bold text-blue-700 bg-blue-50/70">UPS(20%)</th><th class="px-3 py-3 font-bold text-emerald-700 bg-emerald-50/70">Jumlah(60%)</th></tr></thead>`;
+
+                let pbUpsBody = '<tbody class="divide-y divide-slate-100">';
+                students.forEach((student, index) => {
+                    const studentScores = classScores[student.NoMatrik] || {};
+                    const calculated = calculateScores(state.currentClass, student.NoMatrik, program, semester) || {};
+
+                    const pbVal = (typeof calculated.pb === 'number') ? calculated.pb : 0;
+                    const upsVal = (typeof calculated.ups === 'number') ? calculated.ups : 0;
+                    const akhirVal = pbVal + upsVal;
+
+                    let rowHtml = `<tr class="bg-white hover:bg-slate-50/80 transition-colors">`;
+                    rowHtml += `<td class="px-3 py-2.5 text-slate-500">${index + 1}</td>`;
+                    rowHtml += `<td class="px-3 py-2.5 text-left font-semibold text-slate-800">${student.NamaPelajar}</td>`;
+
+                    (structure.pb || []).forEach(a => {
+                        const scoreData = studentScores[a.name];
+
+                        if (a.components && scoreData && typeof scoreData === 'object') {
+                            Object.keys(a.components).forEach(key => {
+                                rowHtml += `<td class="px-3 py-2.5">${scoreData[key] ?? ''}</td>`;
+                            });
+
+                            const total = scoreData.total ?? '';
+                            const weighted = (total === '')
+                                ? ''
+                                : `(${((total / a.fullMarks) * a.weightage).toFixed(1)}%)`;
+
+                            rowHtml += `
+                                <td class="px-3 py-2.5 font-semibold text-slate-700">
+                                    ${total}
+                                    <span class="text-xs text-slate-400">${weighted}</span>
+                                </td>
+                            `;
+                        } else {
+                            const score = scoreData;
+                            const scoreDisplay = (score === null || score === undefined) ? '' : score;
+                            const weightedScore = (score === null || score === undefined)
+                                ? ''
+                                : `(${((score / a.fullMarks) * a.weightage).toFixed(1)}%)`;
+
+                            rowHtml += `
+                                <td class="px-3 py-2.5">
+                                    ${scoreDisplay}
+                                    <span class="text-xs text-slate-400">${weightedScore}</span>
+                                </td>
+                            `;
+                        }
+                    });
+
+                    (structure.ups || []).forEach(a => {
+                        const val = studentScores[a.name];
+                        rowHtml += `<td class="px-3 py-2.5">${val === null || val === undefined ? '' : val}</td>`;
+                    });
+
+                    rowHtml += `<td class="px-3 py-2.5 font-bold text-blue-700 bg-blue-50/30">${pbVal.toFixed(1)}</td>`;
+                    rowHtml += `<td class="px-3 py-2.5 font-bold text-blue-700 bg-blue-50/30">${upsVal.toFixed(1)}</td>`;
+                    rowHtml += `<td class="px-3 py-2.5 font-bold text-emerald-700 bg-emerald-50/30">${akhirVal.toFixed(1)}</td>`;
+
+                    rowHtml += `</tr>`;
+                    pbUpsBody += rowHtml;
+                });
+                pbUpsBody += '</tbody>';
+                pbUpsReportDisplay.innerHTML = `<div class="overflow-x-auto"><table class="w-full text-sm text-left text-slate-600">${pbUpsHeader}${pbUpsBody}</table></div>`;
+
+                let topikalHeader = `<thead class="text-xs text-slate-700 uppercase bg-slate-100/90 border-b border-slate-200"><tr><th class="px-3 py-3 font-bold">Bil</th><th class="px-3 py-3 font-bold">Nama</th>`;
+                structure.topikal.forEach(a => {
+                    topikalHeader += `<th class="px-3 py-3 font-bold">${a.name}(Mrk/%)</th>`;
+                });
+                if (structure.trial && structure.trial.length) {
+                    structure.trial.forEach(t => topikalHeader += `<th class="px-3 py-3 font-bold">${t.name}</th>`);
+                }
+                topikalHeader += `<th class="px-3 py-3 font-bold text-purple-700 bg-purple-50/70">UT(40%)</th><th class="px-3 py-3 font-bold text-purple-700 bg-purple-50/70">ETR1</th><th class="px-3 py-3 font-bold text-purple-700 bg-purple-50/70">ETR2</th><th class="px-3 py-3 font-bold text-rose-700 bg-rose-50/70">ETR Avg</th><th class="px-3 py-3 font-bold text-rose-700 bg-rose-50/70">Gred Avg</th><th class="px-3 py-3 font-bold text-rose-700 bg-rose-50/70">Lulus?</th></tr></thead>`;
+
+                let topikalBody = '<tbody class="divide-y divide-slate-100">';
+                let totalGradePoints = 0;
+                students.forEach((student, index) => {
+                    const studentScores = classScores[student.NoMatrik] || {};
+                    const calculated = calculateScores(state.currentClass, student.NoMatrik, program, semester) || {};
+
+                    const utVal = (typeof calculated.topikal === 'number') ? calculated.topikal : 0;
+                    const etr1 = (typeof calculated.etr1 === 'number') ? calculated.etr1 : (typeof calculated.totalEtr === 'number' ? calculated.totalEtr : 0);
+                    const etr2 = (typeof calculated.etr2 === 'number') ? calculated.etr2 : 0;
+                    const etrAvg = (typeof calculated.etrAvg === 'number') ? calculated.etrAvg : ((etr1 + etr2) / 2);
+                    const gradeAvgPoint = calculated.gradeAvg?.point ?? calculated.gradePoint ?? 0;
+                    const gradeAvgLabel = calculated.gradeAvg?.grade ?? calculated.grade ?? '—';
+                    const status = calculated.gradeAvg?.status ?? calculated.status ?? (gradeAvgPoint >= 2 ? 'LULUS' : 'GAGAL');
+
+                    totalGradePoints += gradeAvgPoint;
+
+                    topikalBody += `<tr class="bg-white hover:bg-slate-50/80 transition-colors"><td class="px-3 py-2.5 text-slate-500">${index + 1}</td><td class="px-3 py-2.5 text-left font-semibold text-slate-800">${student.NamaPelajar}</td>`;
+
+                    structure.topikal.forEach(a => {
+                        const score = studentScores[a.name];
+                        const scoreDisplay = (score === null || score === undefined) ? '' : score;
+                        let percentage = 0;
+                        let percentageDisplay = '';
+                        if (score !== null && score !== undefined && score !== '') {
+                            percentage = (parseFloat(score) / a.fullMarks) * 100;
+                            percentageDisplay = `(${percentage.toFixed(1)}%)`;
+                        }
+                        topikalBody += `<td class="px-3 py-2.5">${scoreDisplay} <span class="text-xs text-slate-400">${percentageDisplay}</span></td>`;
+                    });
+                    if (structure.trial && structure.trial.length) {
+                        structure.trial.forEach(t => {
+                            const v = studentScores[t.name];
+                            topikalBody += `<td class="px-3 py-2.5">${v === null || v === undefined ? '' : v}</td>`;
+                        });
+                    }
+
+                    topikalBody += `<td class="px-3 py-2.5 font-bold text-purple-700 bg-purple-50/30">${utVal.toFixed(1)}</td>`;
+                    topikalBody += `<td class="px-3 py-2.5 font-bold text-purple-700 bg-purple-50/30">${Number(etr1).toFixed(1)}</td>`;
+                    topikalBody += `<td class="px-3 py-2.5 font-bold text-purple-700 bg-purple-50/30">${Number(etr2).toFixed(1)}</td>`;
+                    topikalBody += `<td class="px-3 py-2.5 font-bold text-rose-700 bg-rose-50/30">${Number(etrAvg).toFixed(1)}</td>`;
+                    topikalBody += `<td class="px-3 py-2.5 font-bold text-rose-700 bg-rose-50/30">${gradeAvgLabel}</td>`;
+                    topikalBody += `<td class="px-3 py-2.5 font-bold ${status === 'LULUS' ? 'text-emerald-600' : 'text-rose-600'}">${status}</td></tr>`;
+                });
+                topikalBody += '</tbody>';
+
+                let classPNGK = (totalGradePoints / (students.length || 1)).toFixed(2);
+                topikalReportDisplay.innerHTML = `<div class="overflow-x-auto rounded-xl border border-slate-200 shadow-sm"><table class="w-full text-sm text-left text-slate-600">${topikalHeader}${topikalBody}</table></div><div class="mt-4 bg-slate-50 p-4 rounded-xl border border-slate-200 flex justify-end"><h4 class="text-base sm:text-lg font-bold text-slate-800">Purata Nilai Gred Kelas (PNGK): <span class="text-rose-600 ml-1">${classPNGK}</span></h4></div>`;
+            }
+
+            function renderDashboard() {
+                const programs = ['SES', 'SDS'];
+                programs.forEach(program => {
+                    const tableHead = document.getElementById(`dashboard-table-head-${program.toLowerCase()}`);
+                    const tableBody = document.getElementById(`dashboard-table-body-${program.toLowerCase()}`);
+                    const noDataMsg = document.getElementById(`dashboard-no-data-${program.toLowerCase()}`);
+                    
+                    if (!tableHead) return;
+
+                    const progStructure = getAssessmentStructure(program, state.viewableSemester);
+                    const progAssessments = [ ...progStructure.topikal, ...progStructure.pb, ...progStructure.ups, ...(progStructure.trial || []) ];
+
+                    let headHTML = `<tr><th rowspan="2" class="px-4 py-3 text-left text-xs font-bold text-slate-600 uppercase sticky left-0 bg-slate-100 z-10 border-b border-slate-200">Kelas</th>`;
+                    headHTML += `<th colspan="${progStructure.topikal.length}" class="px-2 py-2 text-center text-xs font-bold text-indigo-800 uppercase bg-indigo-50/70 border-l border-slate-200">Ujian Topikal</th>`;
+                    headHTML += `<th colspan="${progStructure.pb.length}" class="px-2 py-2 text-center text-xs font-bold text-blue-800 uppercase bg-blue-50/70 border-l border-slate-200">Penilaian Berterusan</th>`;
+                    headHTML += `<th colspan="${progStructure.ups.length}" class="px-2 py-2 text-center text-xs font-bold text-emerald-800 uppercase bg-emerald-50/70 border-l border-slate-200">UPS</th>`;
+                    headHTML += `<th colspan="${progStructure.trial.length}" class="px-2 py-2 text-center text-xs font-bold text-amber-800 uppercase bg-amber-50/70 border-l border-slate-200">SCH</th></tr>`;
+                    headHTML += `<tr>`;
+                    progAssessments.forEach(ass => {
+                        headHTML += `<th class="px-2 py-2 text-center text-xs font-bold text-slate-600 uppercase border-l border-t border-slate-200 bg-slate-50" data-assessment-name="${ass.name}">${ass.name}</th>`;
+                    });
+                    headHTML += `</tr>`;
+                    tableHead.innerHTML = headHTML;
+
+                    let classesForProgram = [];
+                    if (state.viewMode === 'pensyarah') {
+                        classesForProgram = state.lecturerDetails.KelasDiajar.filter(className => state.classes[className]?.program === program);
+                    } else {
+                        classesForProgram = Object.keys(state.classes).filter(className => state.classes[className]?.program === program);
+                    }
+
+                    if (classesForProgram.length === 0) {
+                        tableBody.innerHTML = '';
+                        noDataMsg.classList.remove('hidden');
+                    } else {
+                        noDataMsg.classList.add('hidden');
+                        let bodyHTML = '';
+                        classesForProgram.sort().forEach(className => {
+                            bodyHTML += `<tr class="bg-white border-b border-slate-100 hover:bg-slate-50/80" data-class-name="${className}"><td class="px-4 py-3 text-left font-bold text-slate-800 sticky left-0 bg-white border-r border-slate-200 shadow-sm hover:text-blue-600 cursor-pointer">${className}</td>`;
+                            const students = state.classes[className].students || [];
+                            const classScores = state.scores[className] || {};
+                             
+                            progAssessments.forEach(ass => {
+                                let isComplete = true;
+                                if (students.length === 0) isComplete = false;
+                                else {
+                                    for (const student of students) {
+                                        const studentScores = classScores[student.NoMatrik] || {};
+                                        const score = studentScores[ass.name];
+                                        if (score === null || score === undefined || score === '') {
+                                            isComplete = false;
+                                            break;
+                                        }
+                                    }
+                                }
+                                if(isComplete) bodyHTML += `<td class="px-2 py-2.5 text-center border-l border-slate-100 cursor-pointer hover:bg-emerald-50 text-lg" title="Klik untuk sunting">✅</td>`;
+                                else bodyHTML += `<td class="px-2 py-2.5 text-center border-l border-slate-100 cursor-pointer hover:bg-rose-50 text-lg" title="Klik untuk isi markah">❌</td>`;
+                            });
+                            bodyHTML += `</tr>`;
+                        });
+                        tableBody.innerHTML = bodyHTML;
+                    }
+                });
+            }
+
+            function renderAnalysisTable() {
+                const analysisClasses = Object.keys(state.classes).sort();
+
+                let programAnalysis = {
+                    SES: {
+                        totalPb: 0, totalUps: 0, totalAkhir: 0, totalEtr1: 0, totalEtr2: 0, totalEtrAvg: 0,
+                        totalGradePointsETR1: 0, totalGradePointsETR2: 0, totalGradePointsAvg: 0, studentCount: 0
+                    },
+                    SDS: {
+                        totalPb: 0, totalUps: 0, totalAkhir: 0, totalEtr1: 0, totalEtr2: 0, totalEtrAvg: 0,
+                        totalGradePointsETR1: 0, totalGradePointsETR2: 0, totalGradePointsAvg: 0, studentCount: 0
+                    }
+                };
+
+                let overallGradeDistribution = {
+                    SES: { ETR1: { 'A':0,'A-':0,'B+':0,'B':0,'B-':0,'C+':0,'C':0,'C-':0,'D+':0,'D':0,'F':0 },
+                           ETR2: { 'A':0,'A-':0,'B+':0,'B':0,'B-':0,'C+':0,'C':0,'C-':0,'D+':0,'D':0,'F':0 } },
+                    SDS: { ETR1: { 'A':0,'A-':0,'B+':0,'B':0,'B-':0,'C+':0,'C':0,'C-':0,'D+':0,'D':0,'F':0 },
+                           ETR2: { 'A':0,'A-':0,'B+':0,'B':0,'B-':0,'C+':0,'C':0,'C-':0,'D+':0,'D':0,'F':0 } }
+                };
+
+                analysisClasses.forEach(className => {
+                    const classData = state.classes[className];
+                    if (!classData) return;
+
+                    const students = classData.students || [];
+                    const program = classData.program;
+                    if (!program || !programAnalysis[program]) return;
+
+                    students.forEach(student => {
+                        const c = calculateScores(className, student.NoMatrik, program, state.viewableSemester);
+
+                        programAnalysis[program].totalPb += (c.pb || 0);
+                        programAnalysis[program].totalUps += (c.ups || 0);
+                        programAnalysis[program].totalAkhir += ((c.pb || 0) + (c.ups || 0));
+                        programAnalysis[program].totalEtr1 += (c.etr1 || 0);
+                        programAnalysis[program].totalEtr2 += (c.etr2 || 0);
+                        programAnalysis[program].totalEtrAvg += (c.etrAvg || 0);
+
+                        programAnalysis[program].totalGradePointsETR1 += (c.grade1?.point || 0);
+                        programAnalysis[program].totalGradePointsETR2 += (c.grade2?.point || 0);
+                        programAnalysis[program].totalGradePointsAvg += (c.gradeAvg?.point || 0);
+
+                        programAnalysis[program].studentCount += 1;
+
+                        if (overallGradeDistribution[program]) {
+                            const g1 = c.grade1?.grade;
+                            const g2 = c.grade2?.grade;
+                            if (g1 && overallGradeDistribution[program].ETR1.hasOwnProperty(g1)) overallGradeDistribution[program].ETR1[g1]++;
+                            if (g2 && overallGradeDistribution[program].ETR2.hasOwnProperty(g2)) overallGradeDistribution[program].ETR2[g2]++;
+                        }
+                    });
+                });
+
+                Object.keys(programAnalysis).forEach(prog => {
+                    const p = programAnalysis[prog];
+                    const n = p.studentCount || 1;
+                    p.avgPb = p.totalPb / n;
+                    p.avgUps = p.totalUps / n;
+                    p.avgEtr1 = p.totalEtr1 / n;
+                    p.avgEtr2 = p.totalEtr2 / n;
+                    p.avgEtrAvg = p.totalEtrAvg / n;
+                    p.pngkETR1 = (p.totalGradePointsETR1 / n) || 0;
+                    p.pngkETR2 = (p.totalGradePointsETR2 / n) || 0;
+                    p.pngkAvg  = (p.totalGradePointsAvg / n) || 0;
+                });
+
+                analysisChartsContainer.innerHTML = '';
+                Object.keys(programAnalysis).forEach(prog => {
+                    const p = programAnalysis[prog];
+                    const badgeColor = prog === 'SES' ? 'bg-indigo-100 text-indigo-800' : 'bg-emerald-100 text-emerald-800';
+                    const cardHTML = `
+                        <div class="bg-white p-5 sm:p-6 rounded-2xl border border-slate-200/80 shadow-sm space-y-4">
+                            <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                                <h4 class="text-lg font-extrabold text-slate-800">${prog}</h4>
+                                <span class="text-xs font-bold px-3 py-1 rounded-full ${badgeColor}">${p.studentCount} Pelajar</span>
+                            </div>
+                            <div class="grid grid-cols-3 gap-2 text-center">
+                                <div class="bg-blue-50/70 p-2.5 rounded-xl border border-blue-100">
+                                    <p class="text-[11px] font-semibold text-blue-600">Purata ETR1</p>
+                                    <p class="text-base font-extrabold text-slate-900 mt-0.5">${p.avgEtr1.toFixed(2)}</p>
+                                </div>
+                                <div class="bg-emerald-50/70 p-2.5 rounded-xl border border-emerald-100">
+                                    <p class="text-[11px] font-semibold text-emerald-600">Purata ETR2</p>
+                                    <p class="text-base font-extrabold text-slate-900 mt-0.5">${p.avgEtr2.toFixed(2)}</p>
+                                </div>
+                                <div class="bg-indigo-50/70 p-2.5 rounded-xl border border-indigo-100">
+                                    <p class="text-[11px] font-semibold text-indigo-600">ETR Gabungan</p>
+                                    <p class="text-base font-extrabold text-slate-900 mt-0.5">${p.avgEtrAvg.toFixed(2)}</p>
+                                </div>
+                            </div>
+                            <div class="bg-slate-50 px-3.5 py-2.5 rounded-xl text-xs text-slate-600 flex flex-wrap justify-between gap-2">
+                                <span>PNGK ETR1: <strong class="text-slate-900">${p.pngkETR1.toFixed(2)}</strong></span>
+                                <span>PNGK ETR2: <strong class="text-slate-900">${p.pngkETR2.toFixed(2)}</strong></span>
+                                <span>PNGK Purata: <strong class="text-indigo-700">${p.pngkAvg.toFixed(2)}</strong></span>
+                            </div>
+                        </div>`;
+                    analysisChartsContainer.innerHTML += cardHTML;
+                });
+
+                renderGradeDistributionChart('grade-distribution-chart-ses', overallGradeDistribution.SES.ETR1, overallGradeDistribution.SES.ETR2);
+                renderGradeDistributionChart('grade-distribution-chart-sds', overallGradeDistribution.SDS.ETR1, overallGradeDistribution.SDS.ETR2);
+                renderAdminLowGradeStudents();
+            }
+
+            function renderAdminLowGradeStudents() {
+                const panel = document.getElementById('admin-low-grade-panel');
+                const classFilter = document.getElementById('admin-low-grade-class-filter');
+                const searchInput = document.getElementById('admin-low-grade-search');
+                if (!panel || !classFilter || !searchInput) return;
+
+                if (state.user?.role !== 'admin') {
+                    panel.classList.add('hidden');
+                    return;
+                }
+                panel.classList.remove('hidden');
+
+                const lowGrades = new Set(['C', 'C-', 'D+', 'D', 'F']);
+                const etr1Rows = [];
+                const etr2Rows = [];
+                const allClassNames = [];
+
+                Object.keys(state.classes || {}).sort().forEach(className => {
+                    const classData = state.classes[className];
+                    if (!classData) return;
+                    const program = classData.program || '';
+                    (classData.students || []).forEach(student => {
+                        const calculated = calculateScores(
+                            className, student.NoMatrik, program,
+                            state.viewableSemester, state.viewableYear
+                        ) || {};
+                        const common = {
+                            name: student.NamaPelajar || student.Nama || '—',
+                            matric: student.NoMatrik || '—',
+                            className,
+                            program
+                        };
+                        const grade1 = calculated.grade1?.grade || '';
+                        const grade2 = calculated.grade2?.grade || '';
+                        if (lowGrades.has(grade1)) {
+                            etr1Rows.push({ ...common, mark: Number(calculated.etr1 || 0), grade: grade1 });
+                            allClassNames.push(className);
+                        }
+                        if (lowGrades.has(grade2)) {
+                            etr2Rows.push({ ...common, mark: Number(calculated.etr2 || 0), grade: grade2 });
+                            allClassNames.push(className);
+                        }
+                    });
+                });
+
+                const previousClass = classFilter.value || 'all';
+                const classNames = [...new Set(allClassNames)].sort();
+                classFilter.innerHTML = '<option value="all">Semua kelas</option>' + classNames.map(name =>
+                    `<option value="${escapeHtml(name)}">${escapeHtml(name)}</option>`
+                ).join('');
+                classFilter.value = classNames.includes(previousClass) ? previousClass : 'all';
+
+                const selectedClass = classFilter.value;
+                const query = (searchInput.value || '').trim().toLowerCase();
+                const filterRows = rows => rows.filter(row => {
+                    const matchClass = selectedClass === 'all' || row.className === selectedClass;
+                    const searchable = `${row.name} ${row.matric} ${row.className} ${row.program}`.toLowerCase();
+                    return matchClass && (!query || searchable.includes(query));
+                });
+                const filtered1 = filterRows(etr1Rows);
+                const filtered2 = filterRows(etr2Rows);
+
+                const renderTable = (rows, bodyId, countId, emptyId, label) => {
+                    const tbody = document.getElementById(bodyId);
+                    const count = document.getElementById(countId);
+                    const empty = document.getElementById(emptyId);
+                    if (!tbody || !count || !empty) return;
+                    count.textContent = `${rows.length} pelajar`;
+                    tbody.innerHTML = rows.map((row, index) => {
+                        const gradeClass = row.grade === 'C'
+                            ? 'bg-amber-100 text-amber-800 border border-amber-200'
+                            : 'bg-rose-100 text-rose-800 border border-rose-200';
+                        return `<tr class="hover:bg-slate-50">
+                            <td class="px-3 py-2 text-slate-500">${index + 1}</td>
+                            <td class="px-3 py-2 font-semibold text-slate-800">${escapeHtml(row.name)}</td>
+                            <td class="px-3 py-2 font-mono text-xs text-slate-500">${escapeHtml(row.matric)}</td>
+                            <td class="px-3 py-2 font-medium">${escapeHtml(row.className)}</td>
+                            <td class="px-3 py-2 text-center font-semibold">${row.mark.toFixed(2)}</td>
+                            <td class="px-3 py-2 text-center"><span class="inline-flex rounded-full px-2.5 py-0.5 text-xs font-bold ${gradeClass}">${escapeHtml(row.grade)}</span></td>
+                        </tr>`;
+                    }).join('');
+                    empty.classList.toggle('hidden', rows.length > 0);
+                    if (rows.length === 0) tbody.innerHTML = '';
+                };
+
+                document.getElementById('admin-low-grade-count').textContent =
+                    `ETR1: ${filtered1.length} · ETR2: ${filtered2.length} pelajar`;
+                renderTable(filtered1, 'admin-low-grade-etr1-body', 'admin-low-grade-etr1-count', 'admin-low-grade-etr1-empty', 'ETR1');
+                renderTable(filtered2, 'admin-low-grade-etr2-body', 'admin-low-grade-etr2-count', 'admin-low-grade-etr2-empty', 'ETR2');
+
+                if (classFilter.dataset.bound !== '1') {
+                    classFilter.addEventListener('change', renderAdminLowGradeStudents);
+                    classFilter.dataset.bound = '1';
+                }
+                if (searchInput.dataset.bound !== '1') {
+                    searchInput.addEventListener('input', renderAdminLowGradeStudents);
+                    searchInput.dataset.bound = '1';
+                }
+            }
+
+            function escapeHtml(value) {
+                return String(value ?? '').replace(/[&<>"']/g, character => ({
+                    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+                }[character]));
+            }
+
+            function renderGradeDistributionChart(containerId, gradeData1, gradeData2 = null) {
+                const chartContainer = document.getElementById(containerId);
+                if (!chartContainer) return;
+
+                const grades = ['A','A-','B+','B','B-','C+','C','C-','D+','D','F'];
+                const valueFor = (data, grade) => {
+                    const value = Number(data?.[grade] ?? 0);
+                    return Number.isFinite(value) && value > 0 ? value : 0;
+                };
+                let maxCount = 0;
+                grades.forEach(grade => {
+                    maxCount = Math.max(maxCount, valueFor(gradeData1, grade), valueFor(gradeData2, grade));
+                });
+
+                const svgWidth = 880, svgHeight = 245;
+                const left = 14, right = 14, top = 18, plotHeight = 158;
+                const plotWidth = svgWidth - left - right;
+                const slot = plotWidth / grades.length;
+                const barWidth = gradeData2 ? Math.min(17, slot * 0.29) : Math.min(26, slot * 0.48);
+                const scaleMax = Math.max(maxCount, 1);
+                const yBase = top + plotHeight;
+                let svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${svgWidth} ${svgHeight}" role="img" aria-label="Carta taburan gred ETR kelas" style="display:block;width:100%;height:auto;overflow:visible;font-family:Inter,Arial,sans-serif">`;
+                svg += `<line x1="${left}" y1="${yBase}" x2="${svgWidth-right}" y2="${yBase}" stroke="#94a3b8" stroke-width="1.5"/>`;
+
+                grades.forEach((grade, i) => {
+                    const center = left + slot * (i + 0.5);
+                    const v1 = valueFor(gradeData1, grade);
+                    const v2 = valueFor(gradeData2, grade);
+                    const h1 = v1 > 0 ? Math.max(2, (v1 / scaleMax) * plotHeight) : 0;
+                    const h2 = v2 > 0 ? Math.max(2, (v2 / scaleMax) * plotHeight) : 0;
+                    const x1 = gradeData2 ? center - barWidth - 1 : center - barWidth / 2;
+                    const x2 = center + 1;
+                    if (v1 > 0) {
+                        svg += `<rect x="${x1.toFixed(2)}" y="${(yBase-h1).toFixed(2)}" width="${barWidth.toFixed(2)}" height="${h1.toFixed(2)}" rx="3" fill="#2563eb" stroke="#1d4ed8" stroke-width="0.7"/>`;
+                    }
+                    if (gradeData2 && v2 > 0) {
+                        svg += `<rect x="${x2.toFixed(2)}" y="${(yBase-h2).toFixed(2)}" width="${barWidth.toFixed(2)}" height="${h2.toFixed(2)}" rx="3" fill="#16a34a" stroke="#15803d" stroke-width="0.7"/>`;
+                    }
+                    svg += `<text x="${center.toFixed(2)}" y="${yBase+17}" font-size="11" font-weight="700" text-anchor="middle" fill="#334155">${grade}</text>`;
+                    svg += `<text x="${center.toFixed(2)}" y="${yBase+33}" font-size="10" text-anchor="middle" fill="#475569">${v1}${gradeData2 ? ' / ' + v2 : ''}</text>`;
+                });
+                svg += `</svg>`;
+
+                chartContainer.innerHTML = `
+                    <div style="width:100%;font-family:Inter,Arial,sans-serif;color:#334155;-webkit-print-color-adjust:exact;print-color-adjust:exact;">
+                        ${svg}
+                        <div style="display:flex;align-items:center;gap:16px;margin-top:8px;font-size:12px;flex-wrap:wrap;">
+                            <span style="display:inline-flex;align-items:center;gap:6px;"><svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 13 13"><rect x="1" y="1" width="11" height="11" rx="2" fill="#2563eb" stroke="#1d4ed8"/></svg>ETR1</span>
+                            ${gradeData2 ? '<span style="display:inline-flex;align-items:center;gap:6px;"><svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 13 13"><rect x="1" y="1" width="11" height="11" rx="2" fill="#16a34a" stroke="#15803d"/></svg>ETR2</span>' : ''}
+                        </div>
+                        <div style="font-size:10px;color:#64748b;margin-top:6px;">Skala bar: bilangan pelajar (maksimum dalam carta: ${maxCount}). Nilai dipaparkan sebagai ETR1${gradeData2 ? ' / ETR2' : ''}.</div>
+                    </div>`;
+            }
+
+            async function filterDataAndView() {
+                state.viewableYear = String(yearSelectEl.value || '').trim();
+                state.viewableSemester = String(semesterSelectEl.value || '').trim();
+
+                state.isEditMode =
+                    state.viewableYear === String(CURRENT_ACADEMIC_YEAR).trim() &&
+                    state.viewableSemester === String(CURRENT_SEMESTER).trim();
+
+                const allLecturerRowsForSession =
+                    (state.allLecturers || []).filter(L => {
+                        const lecturerYear = String(L.TahunAkademik || '').trim();
+                        const lecturerSemester = String(L.Semester || '').trim();
+                        return (
+                            lecturerYear === state.viewableYear &&
+                            lecturerSemester === state.viewableSemester
+                        );
+                    });
+
+                let lecturerRows = [];
+
+                if (state.user.role === 'pensyarah') {
+                    lecturerRows =
+                        allLecturerRowsForSession.filter(
+                            L =>
+                                String(L.Email || '').trim().toLowerCase() ===
+                                String(state.user.email || '').trim().toLowerCase()
+                        );
+
+                    state.currentProgram = lecturerRows[0]?.Program || null;
+                } else {
+                    lecturerRows = allLecturerRowsForSession;
+                    state.currentProgram = 'Semua';
+                }
+
+                const sessionClasses =
+                    [...new Set(
+                        lecturerRows
+                            .map(row => String(row.KelasDiajar || '').trim())
+                            .filter(Boolean)
+                    )];
+
+                const studentsForSession =
+                    (state.allStudents || []).filter(student => {
+                        const studentYear = String(student.TahunAkademik || '').trim();
+                        const studentSemester = String(student.Semester || '').trim();
+                        return (
+                            studentYear === state.viewableYear &&
+                            studentSemester === state.viewableSemester
+                        );
+                    });
+
+                state.visibleLecturerClasses = [];
+                state.classes = {};
+
+                sessionClasses.forEach(className => {
+                    const lecturerRow =
+                        lecturerRows.find(
+                            L => String(L.KelasDiajar || '').trim() === className
+                        );
+
+                    if (!lecturerRow) return;
+
+                    const programForClass = String(lecturerRow.Program || '').trim();
+
+                    const studentsInClass =
+                        studentsForSession.filter(student => {
+                            const studentClass = String(student.Kelas || '').trim();
+                            const studentProgram = String(student.Program || '').trim();
+                            return (
+                                studentClass === className &&
+                                studentProgram === programForClass
+                            );
+                        });
+
+                    if (studentsInClass.length === 0) {
+                        return;
+                    }
+
+                    const lecturerName =
+                        lecturerRow.NamaPensyarah ||
+                        lecturerRow.Nama ||
+                        lecturerRow.LecturerName ||
+                        '—';
+
+                    const lecturerEmail =
+                        lecturerRow.Email ||
+                        lecturerRow.Emel ||
+                        '';
+
+                    state.visibleLecturerClasses.push(className);
+
+                    state.classes[className] = {
+                        students: studentsInClass,
+                        program: programForClass,
+                        lecturer: lecturerName,
+                        lecturerEmail: lecturerEmail
+                    };
+                });
+
+                if (!state.visibleLecturerClasses.includes(state.currentClass)) {
+                    state.currentClass = null;
+                }
+
+                if (state.isEditMode) {
+                    tabEntry.disabled = false;
+                    entryDisabledWarning.classList.add('hidden');
+                } else {
+                    tabEntry.disabled = true;
+                    entryDisabledWarning.classList.remove('hidden');
+                }
+
+                if (state.user?.role === 'admin') {
+                    tabAdmin.disabled = false;
+                    adminDisabledWarning.classList.add('hidden');
+                } else {
+                    tabAdmin.disabled = !state.isEditMode;
+                    if (state.isEditMode) {
+                        adminDisabledWarning.classList.add('hidden');
+                    } else {
+                        adminDisabledWarning.classList.remove('hidden');
+                    }
+                }
+
+                await loadAndListenToScores();
+
+                updateActiveClassDisplay();
+                renderDashboard();
+                renderAssessmentSelector();
+                switchTab('dashboard');
+
+                if (state.user?.role === 'admin') {
+                    renderAdminTab();
+                }
+            }
+
+            function attachEventListeners() {
+                assessmentSelectEl.addEventListener('change', renderMarkEntryTable);
+                
+                [dashboardTableBodySES, dashboardTableBodySDS].forEach(tbody => {
+                    tbody.addEventListener('click', (e) => {
+                        const cell = e.target.closest('td');
+                        if (!cell) return; 
+                        const row = cell.closest('tr');
+                        const className = row?.dataset?.className;
+                        if (!className) return;
+
+                        state.currentClass = className;
+                        state.currentProgram = state.classes[className]?.program;
+                        localStorage.setItem('currentClass_supabase_v1', state.currentClass);
+                        
+                        updateActiveClassDisplay(); 
+                        mainContentEl.classList.remove('hidden');
+                        renderAssessmentSelector(); 
+
+                        if (cell.cellIndex === 0) { 
+                            switchTab('report');
+                            renderAllClassReports();
+                            updatePrintableArea();
+                        } else {
+                            if (!state.isEditMode) {
+                                alert("Hanya markah untuk semester semasa sahaja boleh diisi/disunting.");
+                                switchTab('report');
+                                renderAllClassReports();
+                                updatePrintableArea();
+                                return;
+                            }
+                            const structure = getAssessmentStructure(state.currentProgram, state.viewableSemester);
+                            const assessments = [
+                                ...(structure.topikal || []),
+                                ...(structure.pb || []),
+                                ...(structure.ups || []),
+                                ...(structure.trial || [])
+                            ];
+
+                            const assessmentIndex = cell.cellIndex - 1;
+                            const assessmentName = assessments[assessmentIndex]?.name;
+                            
+                            if (!assessmentName) return;
+
+                            switchTab('entry');
+                            assessmentSelectEl.value = assessmentName;
+                            renderMarkEntryTable(); 
+                        }
+                    });
+                });
+                 
+                markEntryBody.addEventListener('change', (e) => {
+                    if (e.target.classList.contains('score-input')) {
+                        const studentMatric = e.target.dataset.studentMatric;
+                        const assessmentName = assessmentSelectEl.value;
+                        const score = e.target.value;
+                        if (!state.scores[state.currentClass]) state.scores[state.currentClass] = {};
+                        if (!state.scores[state.currentClass][studentMatric]) state.scores[state.currentClass][studentMatric] = {};
+                        state.scores[state.currentClass][studentMatric][assessmentName] = score === '' ? null : parseFloat(score);
+                    }
+                });
+                
+                markEntryBody.addEventListener('paste', (e) => {
+                    if (!e.target.classList.contains('score-input')) return;
+                    e.preventDefault();
+                    const text = e.clipboardData.getData('text/plain');
+                    const marks = text.split(/\r?\n/).filter(m => m.trim() !== '');
+                    const allInputs = Array.from(markEntryBody.querySelectorAll('.score-input'));
+                    let startIndex = allInputs.indexOf(e.target);
+                    const assessmentName = assessmentSelectEl.value;
+                    
+                    if (!state.scores[state.currentClass]) state.scores[state.currentClass] = {};
+
+                    marks.forEach((mark, i) => {
+                        let currentIndex = startIndex + i;
+                        if (currentIndex < allInputs.length) {
+                            const currentInput = allInputs[currentIndex];
+                            const studentMatric = currentInput.dataset.studentMatric;
+                            currentInput.value = mark.trim();
+                            if (!state.scores[state.currentClass][studentMatric]) state.scores[state.currentClass][studentMatric] = {};
+                            state.scores[state.currentClass][studentMatric][assessmentName] = mark.trim() === '' ? null : parseFloat(mark.trim());
+                        }
+                    });
+                });
+
+                saveMarksBtn.addEventListener('click', () => saveScoresToSupabase(false));
+
+                if (saveConfigBtn) {
+                    saveConfigBtn.addEventListener('click', saveSystemSettings);
+                }
+
+                assessmentConfigYear?.addEventListener('change', renderAssessmentConfigViewer);
+                assessmentConfigProgram?.addEventListener('change', renderAssessmentConfigViewer);
+                assessmentConfigSemester?.addEventListener('change', renderAssessmentConfigViewer);
+
+                cancelAssessmentEdit.onclick = () => {
+                    assessmentEditModal.classList.add('hidden');
+                };
+
+                saveAssessmentEdit.onclick = async () => {
+                    const { error } =
+                        await supabaseClient
+                            .from('assessment_settings')
+                            .update({
+                                assessment_name: editAssessmentName.value,
+                                full_marks: Number(editAssessmentMarks.value),
+                                weightage: editAssessmentWeightage.value === '' ? null : Number(editAssessmentWeightage.value)
+                            })
+                            .eq('id', editAssessmentId.value);
+
+                    const componentInputs = editAssessmentComponents.querySelectorAll('.component-max-input');
+
+                    for (const input of componentInputs) {
+                        const componentId = input.dataset.componentId;
+                        const marks = Number(input.value);
+
+                        const { error: componentError } =
+                            await supabaseClient
+                                .from('assessment_components')
+                                .update({ full_marks: marks })
+                                .eq('id', componentId);
+
+                        if (componentError) {
+                            alert(componentError.message);
+                            return;
+                        }
+                    }
+
+                    if (componentInputs.length > 0) {
+                        let componentTotal = 0;
+                        componentInputs.forEach(input => {
+                            componentTotal += Number(input.value || 0);
+                        });
+
+                        if (componentTotal !== Number(editAssessmentMarks.value)) {
+                            alert(
+                                `Jumlah komponen (${componentTotal}) mesti sama dengan markah penuh (${editAssessmentMarks.value}).`
+                            );
+                            return;
+                        }
+                    }
+
+                    if (error) {
+                        alert(error.message);
+                        return;
+                    }
+
+                    await loadAssessmentStructures();
+                    renderAssessmentConfigViewer();
+                    assessmentEditModal.classList.add('hidden');
+                    alert('Penilaian berjaya dikemaskini.');
+                };
+
+                // Pengurusan Tab Utama
+                tabDashboard.addEventListener('click', () => {
+                    switchTab('dashboard');
+                    renderDashboard();
+                });
+
+                tabEntry.addEventListener('click', () => {
+                    if (tabEntry.disabled) return;
+                    if (!state.currentClass) {
+                        alert("Sila pilih kelas dari dashboard dahulu.");
+                        return;
+                    }
+                    switchTab('entry');
+                });
+
+                tabReport.addEventListener('click', () => {
+                    if (!state.currentClass) {
+                        alert("Sila pilih kelas dari dashboard dahulu.");
+                        return;
+                    }
+                    switchTab('report');
+                    renderAllClassReports();
+                    updatePrintableArea();
+                });
+
+                tabClassAnalysis.addEventListener('click', () => {
+                    if (!state.currentClass) {
+                        alert("Sila pilih kelas dari dashboard dahulu.");
+                        return;
+                    }
+                    switchTab('class_analysis');
+                    renderClassAnalysis();
+                });
+                
+                tabAnalysis.addEventListener('click', () => {
+                    switchTab('analysis');
+                    renderAnalysisTable();
+                });
+
+                tabAdmin.addEventListener('click', () => {
+                    if (tabAdmin.disabled) return;
+                    switchTab('admin');
+                    renderAssessmentConfigViewer();
+                });
+
+                // Eksport laporan kelas ke fail Excel .xls
+                function exportClassReportToXls(reportType) {
+                    if (!state.currentClass || !state.classes[state.currentClass]) {
+                        alert('Sila pilih kelas dari Dashboard dahulu.');
+                        return;
+                    }
+                    if (typeof XLSX === 'undefined') {
+                        alert('Modul eksport Excel tidak dapat dimuatkan. Sila semak sambungan internet dan cuba lagi.');
+                        return;
+                    }
+
+                    const isPbUps = reportType === 'pb-ups';
+                    const container = isPbUps ? pbUpsReportDisplay : topikalReportDisplay;
+                    const table = container.querySelector('table');
+                    if (!table || !table.rows.length) {
+                        alert('Tiada data laporan untuk dimuat turun.');
+                        return;
+                    }
+
+                    const classData = state.classes[state.currentClass] || {};
+                    const lecturer = (classData.lecturer || reportLecturerNameEl.textContent || '—').trim();
+                    const reportTitle = isPbUps ? 'Laporan PB & UPS' : 'Laporan Ujian Topikal (ETR)';
+                    const rows = [
+                        [reportTitle],
+                        ['Kelas', state.currentClass],
+                        ['Pensyarah', lecturer],
+                        ['Program', classData.program || ''],
+                        ['Semester', state.viewableSemester || ''],
+                        []
+                    ];
+
+                    Array.from(table.rows).forEach(tr => {
+                        rows.push(Array.from(tr.cells).map(cell => (cell.innerText || cell.textContent || '').replace(/\s+/g, ' ').trim()));
+                    });
+
+                    if (!isPbUps) {
+                        const pngkEl = container.querySelector('h4');
+                        if (pngkEl) {
+                            rows.push([]);
+                            rows.push([ (pngkEl.innerText || pngkEl.textContent || '').replace(/\s+/g, ' ').trim() ]);
+                        }
+                    }
+
+                    const worksheet = XLSX.utils.aoa_to_sheet(rows);
+                    worksheet['!cols'] = rows.reduce((widths, row) => {
+                        row.forEach((value, index) => {
+                            const length = String(value ?? '').length;
+                            widths[index] = Math.min(32, Math.max(widths[index] || 10, length + 2));
+                        });
+                        return widths;
+                    }, [] ).map(wch => ({ wch }));
+                    const workbook = XLSX.utils.book_new();
+                    XLSX.utils.book_append_sheet(workbook, worksheet, isPbUps ? 'PB dan UPS' : 'UT dan ETR');
+                    workbook.Props = { Title: reportTitle, Subject: 'Laporan Kelas', Author: lecturer };
+                    const safeClass = String(state.currentClass).replace(/[^a-z0-9_-]+/gi, '_');
+                    const semester = String(state.viewableSemester || '').replace(/[^a-z0-9_-]+/gi, '_');
+                    const filename = `${safeClass}_${semester}_${isPbUps ? 'Laporan_PB_UPS' : 'Laporan_UT_ETR'}.xls`;
+                    XLSX.writeFile(workbook, filename, { bookType: 'biff8' });
+                }
+
+                downloadPbUpsXlsBtn.addEventListener('click', () => exportClassReportToXls('pb-ups'));
+                downloadTopikalXlsBtn.addEventListener('click', () => exportClassReportToXls('topikal'));
+
+                // Report sub-tab toggles
+                tabReportPbUps.addEventListener('click', () => {
+                    tabReportPbUps.classList.add('text-blue-600', 'border-blue-600');
+                    tabReportPbUps.classList.remove('text-gray-500', 'border-transparent');
+                    tabReportTopikal.classList.remove('text-blue-600', 'border-blue-600');
+                    tabReportTopikal.classList.add('text-gray-500', 'border-transparent');
+                    topikalReportDisplay.classList.add('hidden');
+                    pbUpsReportDisplay.classList.remove('hidden');
+                });
+                tabReportTopikal.addEventListener('click', () => {
+                    tabReportTopikal.classList.add('text-blue-600', 'border-blue-600');
+                    tabReportTopikal.classList.remove('text-gray-500', 'border-transparent');
+                    tabReportPbUps.classList.remove('text-blue-600', 'border-blue-600');
+                    tabReportPbUps.classList.add('text-gray-500', 'border-transparent');
+                    pbUpsReportDisplay.classList.add('hidden');
+                    topikalReportDisplay.classList.remove('hidden');
+                });
+
+                // Print
+                printClassReportBtn.addEventListener('click', () => {
+                    updatePrintableArea();
+                    window.print();
+                });
+
+                printClassAnalysisBtn.addEventListener('click', () => {
+                    if (!state.currentClass || !state.classes[state.currentClass]) {
+                        alert('Sila pilih kelas dari Dashboard dahulu.');
+                        return;
+                    }
+                    renderClassAnalysis();
+                    updatePrintableClassAnalysisArea();
+                    window.print();
+                });
+
+                yearSelectEl.addEventListener('change', filterDataAndView);
+                semesterSelectEl.addEventListener('change', filterDataAndView);
+
+                viewModeSelectEl.addEventListener('change', async () => {
+                    state.viewMode = viewModeSelectEl.value;
+                    localStorage.setItem('viewMode_v13', state.viewMode);
+                    await filterDataAndView();
+                });
+
+                logoutBtn.addEventListener('click', async () => {
+                    await supabaseClient.auth.signOut();
+                    if (channel) {
+                        try { supabaseClient.removeChannel(channel); } catch (e) {}
+                        channel = null;
+                    }
+                    if (pollingInterval) {
+                        clearInterval(pollingInterval);
+                        pollingInterval = null;
+                    }
+                    state = {
+                        user: null,
+                        allLecturers: [],
+                        allStudents: [],
+                        visibleClasses: {},
+                        visibleLecturerClasses: [],
+                        scores: {},
+                        currentClass: null,
+                        currentProgram: null,
+                        viewableYear: CURRENT_ACADEMIC_YEAR,
+                        viewableSemester: CURRENT_SEMESTER,
+                        isEditMode: true,
+                        viewMode: null,
+                        dbAssessmentStructures: {},
+                        useDatabaseStructures: true
+                    };
+                    appScreen.classList.add('hidden');
+                    loginScreen.classList.remove('hidden');
+                    connectionStatusEl.textContent = 'Status: Memulakan sistem...';
+                    connectionStatusEl.className = 'text-xs text-slate-300';
+                });
+            }
+
+            function renderClassAnalysis() {
+                if (!state.currentClass || !state.classes[state.currentClass]) {
+                    classAnalysisContent.innerHTML = '<p class="text-slate-500">Sila pilih kelas dari dashboard dahulu.</p>';
+                    return;
+                }
+
+                classAnalysisTitle.textContent = state.currentClass;
+
+                const currentClassData = state.classes[state.currentClass];
+                const students = currentClassData.students || [];
+                const program = currentClassData.program;
+                const semester = state.viewableSemester;
+                const structure = getAssessmentStructure(program, semester);
+                const classScores = state.scores[state.currentClass] || {};
+
+                let utHead = `<tr>
+                    <th class="px-4 py-3 text-left text-xs font-bold text-slate-600 uppercase">Ujian Topikal</th>
+                    <th class="px-4 py-3 text-center text-xs font-bold text-slate-600 uppercase">Min Markah (%)</th>
+                    <th class="px-4 py-3 text-center text-xs font-bold text-slate-600 uppercase">% Lulus (Gred C ke atas)</th>
+                    <th class="px-4 py-3 text-center text-xs font-bold text-slate-600 uppercase">% Gred A</th>
+                </tr>`;
+                classUtAnalysisHead.innerHTML = utHead;
+
+                let utBody = '';
+                structure.topikal.forEach(ass => {
+                    let totalPercentage = 0;
+                    let passCount = 0;
+                    let aCount = 0;
+                    let studentWithMarkCount = 0;
+
+                    students.forEach(student => {
+                        const studentScores = classScores[student.NoMatrik] || {};
+                        const score = parseFloat(studentScores[ass.name]);
+
+                        if (!isNaN(score)) {
+                            studentWithMarkCount++;
+                            const percentage = (score / ass.fullMarks) * 100;
+                            totalPercentage += percentage;
+                            const gradeInfo = getGradeInfo(percentage);
+                            if (gradeInfo.status === 'LULUS') passCount++;
+                            if (gradeInfo.grade === 'A') aCount++;
+                        }
+                    });
+
+                    const count = studentWithMarkCount || 1;
+                    const mean = (totalPercentage / count).toFixed(2);
+                    const passPercent = ((passCount / count) * 100).toFixed(1);
+                    const aPercent = ((aCount / count) * 100).toFixed(1);
+
+                    utBody += `<tr class="bg-white border-b border-slate-100 hover:bg-slate-50/70">
+                        <td class="px-4 py-3 text-left font-semibold text-slate-800">${ass.name} - ${ass.fullName}</td>
+                        <td class="px-4 py-3 text-center font-medium text-slate-700">${mean}%</td>
+                        <td class="px-4 py-3 text-center font-semibold text-emerald-700">${passPercent}%</td>
+                        <td class="px-4 py-3 text-center font-semibold text-indigo-700">${aPercent}%</td>
+                    </tr>`;
+                });
+                classUtAnalysisBody.innerHTML = utBody;
+
+                const gradeKeys = ['A','A-','B+','B','B-','C+','C','C-','D+','D','F'];
+                const distETR1 = gradeKeys.reduce((acc, g) => (acc[g] = 0, acc), {});
+                const distETR2 = gradeKeys.reduce((acc, g) => (acc[g] = 0, acc), {});
+
+                let totalEtr1 = 0, totalEtr2 = 0, countStudents = 0;
+                let totalPngkEtr1 = 0, totalPngkEtr2 = 0;
+
+                students.forEach(student => {
+                    const c = calculateScores(state.currentClass, student.NoMatrik, program, semester);
+                    const g1 = c.grade1?.grade;
+                    const g2 = c.grade2?.grade;
+
+                    if (g1 && distETR1.hasOwnProperty(g1)) distETR1[g1]++;
+                    if (g2 && distETR2.hasOwnProperty(g2)) distETR2[g2]++;
+
+                    if (typeof c.etr1 === 'number') { totalEtr1 += c.etr1; totalPngkEtr1 += (c.grade1?.point || 0); }
+                    if (typeof c.etr2 === 'number') { totalEtr2 += c.etr2; totalPngkEtr2 += (c.grade2?.point || 0); }
+                    countStudents++;
+                });
+
+                const avgEtr1 = countStudents ? (totalEtr1 / countStudents) : 0;
+                const avgEtr2 = countStudents ? (totalEtr2 / countStudents) : 0;
+                const avgPngkEtr1 = countStudents ? (totalPngkEtr1 / countStudents) : 0;
+                const avgPngkEtr2 = countStudents ? (totalPngkEtr2 / countStudents) : 0;
+
+                const summaryHtml = `
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div class="bg-blue-50/60 p-4 rounded-xl border border-blue-100">
+                            <h4 class="font-bold text-sm text-blue-900">Ringkasan ETR1 (Topikal + PB + UPS)</h4>
+                            <div class="mt-2 flex items-center justify-between text-xs sm:text-sm text-slate-700">
+                                <span>Purata ETR1: <strong class="text-blue-700 text-base">${avgEtr1.toFixed(2)}</strong></span>
+                                <span>Purata PNGK: <strong class="text-blue-700 text-base">${avgPngkEtr1.toFixed(2)}</strong></span>
+                            </div>
+                        </div>
+                        <div class="bg-emerald-50/60 p-4 rounded-xl border border-emerald-100">
+                            <h4 class="font-bold text-sm text-emerald-900">Ringkasan ETR2 (Percubaan + PB + UPS)</h4>
+                            <div class="mt-2 flex items-center justify-between text-xs sm:text-sm text-slate-700">
+                                <span>Purata ETR2: <strong class="text-emerald-700 text-base">${avgEtr2.toFixed(2)}</strong></span>
+                                <span>Purata PNGK: <strong class="text-emerald-700 text-base">${avgPngkEtr2.toFixed(2)}</strong></span>
+                            </div>
+                        </div>
+                    </div>`;
+
+                const chartEl = document.getElementById('grade-distribution-chart-class');
+                if (chartEl.previousElementSibling && chartEl.previousElementSibling.classList.contains('grid')) {
+                    chartEl.previousElementSibling.remove();
+                }
+                chartEl.insertAdjacentHTML('beforebegin', summaryHtml);
+
+                renderGradeDistributionChart('grade-distribution-chart-class', distETR1, distETR2);
+            }
+
+            function switchTab(name) {
+                dashboardContent.classList.add('hidden');
+                entryContent.classList.add('hidden');
+                reportContentArea.classList.add('hidden');
+                classAnalysisContent.classList.add('hidden');
+                analysisContent.classList.add('hidden');
+                adminContent.classList.add('hidden');
+
+                [tabDashboard, tabEntry, tabReport, tabClassAnalysis, tabAnalysis, tabAdmin].forEach(btn => {
+                    if (!btn) return;
+                    btn.classList.remove('text-blue-600', 'border-blue-600');
+                    btn.classList.add('text-gray-500', 'border-transparent');
+                });
+
+                if (name === 'dashboard') {
+                    dashboardContent.classList.remove('hidden');
+                    tabDashboard.classList.add('text-blue-600', 'border-blue-600');
+                    tabDashboard.classList.remove('text-gray-500', 'border-transparent');
+                } else if (name === 'entry') {
+                    entryContent.classList.remove('hidden');
+                    tabEntry.classList.add('text-blue-600', 'border-blue-600');
+                    tabEntry.classList.remove('text-gray-500', 'border-transparent');
+                } else if (name === 'report') {
+                    reportContentArea.classList.remove('hidden');
+                    tabReport.classList.add('text-blue-600', 'border-blue-600');
+                    tabReport.classList.remove('text-gray-500', 'border-transparent');
+                } else if (name === 'class_analysis') {
+                    classAnalysisContent.classList.remove('hidden');
+                    tabClassAnalysis.classList.add('text-blue-600', 'border-blue-600');
+                    tabClassAnalysis.classList.remove('text-gray-500', 'border-transparent');
+                } else if (name === 'analysis') {
+                    analysisContent.classList.remove('hidden');
+                    tabAnalysis.classList.add('text-blue-600', 'border-blue-600');
+                    tabAnalysis.classList.remove('text-gray-500', 'border-transparent');
+                } else if (name === 'admin') {
+                    adminContent.classList.remove('hidden');
+                    tabAdmin.classList.add('text-blue-600', 'border-blue-600');
+                    tabAdmin.classList.remove('text-gray-500', 'border-transparent');
+                }
+            }
+
+            function generateAcademicSessions(baseSession, futureCount = 5, pastCount = 2) {
+                const [startYear] = baseSession.split('/').map(Number);
+                const sessions = [];
+                for (let i = -pastCount; i <= futureCount; i++) {
+                    const year = startYear + i;
+                    sessions.push(`${year}/${year + 1}`);
+                }
+                return sessions;
+            }
+
+            function updatePrintableClassAnalysisArea() {
+                const currentDate = new Date().toLocaleDateString('ms-MY', {
+                    day: 'numeric', month: 'long', year: 'numeric'
+                });
+                const className = state.currentClass || '';
+                const lecturerName = state.user?.full_name || '';
+                const program = state.classes[state.currentClass]?.program || '';
+                const year = state.viewableYear || '';
+                const semester = state.viewableSemester || '';
+                const utTable = document.querySelector('#class-analysis-content table');
+                const summary = document.querySelector('#grade-distribution-chart-class')?.previousElementSibling;
+                const chart = document.getElementById('grade-distribution-chart-class');
+
+                printContainer.innerHTML = `
+                    <div style="font-family:Arial,sans-serif;color:#111827;padding:12px;">
+                        <div style="text-align:center;border-bottom:2px solid #1d4ed8;padding-bottom:10px;margin-bottom:16px;">
+                            <h1 style="font-size:20px;font-weight:bold;margin:0 0 6px;">LAPORAN ANALISIS KELAS</h1>
+                            <p style="font-size:13px;margin:3px 0;">Kelas: <strong>${className}</strong> | Program: <strong>${program}</strong></p>
+                            <p style="font-size:12px;margin:3px 0;">Sesi Akademik: ${year} | Semester: ${semester}</p>
+                        </div>
+                        <h2 style="font-size:15px;font-weight:bold;margin:14px 0 8px;">Analisis Mengikut Ujian Topikal (UT)</h2>
+                        ${utTable ? utTable.outerHTML : '<p>Tiada jadual analisis UT.</p>'}
+                        <h2 style="font-size:15px;font-weight:bold;margin:22px 0 8px;">Ringkasan ETR dan PNGK</h2>
+                        ${summary ? summary.outerHTML : ''}
+                        <h2 style="font-size:15px;font-weight:bold;margin:22px 0 8px;">Taburan Gred ETR Kelas</h2>
+                        ${chart ? chart.innerHTML : '<p>Tiada carta taburan gred.</p>'}
+                        <div style="font-size:11px;margin-top:28px;border-top:1px solid #cbd5e1;padding-top:8px;">
+                            <p>Disediakan oleh: <strong>${lecturerName}</strong></p>
+                            <p>Tarikh cetakan: ${currentDate}</p>
+                        </div>
+                    </div>`;
+            }
+
+            function updatePrintableArea() {
+                const currentDate = new Date().toLocaleDateString("ms-MY", {
+                    day: "numeric",
+                    month: "long",
+                    year: "numeric",
+                });
+                const isTopikal = !topikalReportDisplay.classList.contains('hidden');
+                const html = `
+                    <div>
+                        <h2 style="font-size:16px;font-weight:bold;margin-bottom:8px;">Laporan Kelas: ${reportClassNameEl.textContent || ''}</h2>
+                        <h2 style="font-size:16px;font-weight:bold;margin-bottom:8px;">Pensyarah: ${reportLecturerNameEl.textContent || ''}</h2>
+                        ${isTopikal ? topikalReportDisplay.innerHTML : pbUpsReportDisplay.innerHTML}
+                    </div>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div style="margin-top: 10px; text-align: left;font-size:10px;font-weight:bold;">
+                            <p> Disediakan oleh: ${reportLecturerNameEl.textContent || ''}</p>
+                            <p><strong>Tarikh:</strong> ${currentDate}</p>
+                            <p style="margin-top: 5px;"><em>Tandatangan</em></p>
+                            <p style="margin-top: 10px;"><em>__________________________</em></p>
+                        </div>
+                        <div class="right-text">
+                            <div style="margin-top: 5px; text-align: left;font-size:10px;font-weight:bold;">
+                                <p> Disahkan oleh: </p>
+                                <p><strong>Tarikh:</p>
+                                <p style="margin-top: 5px;"><em>Tandatangan</em></p>
+                                <p style="margin-top: 10px;"><em>__________________________</em></p>
+                            </div>
+                        </div>
+                    </div>
+                `;
+                printContainer.innerHTML = html;
+            }
+
+            let adminListenersAttached = false;
+
+            async function saveSystemSettings() {
+                console.log("saveSystemSettings triggered");
+                const { data, error } = await supabaseClient
+                    .from('system_settings')
+                    .update({
+                        current_academic_year: configYearEl.value,
+                        current_semester: configSemesterEl.value,
+                        updated_by: state.user.id
+                    })
+                    .eq('id', 1)
+                    .select();
+
+                if (error) {
+                    alert(error.message);
+                    return;
+                }
+
+                if (!data || data.length === 0) {
+                    alert('Rekod system_settings (id=1) tidak dijumpai.');
+                    return;
+                }
+
+                CURRENT_ACADEMIC_YEAR = configYearEl.value;
+                CURRENT_SEMESTER = configSemesterEl.value;
+
+                state.viewableYear = CURRENT_ACADEMIC_YEAR;
+                state.viewableSemester = CURRENT_SEMESTER;
+
+                yearSelectEl.value = CURRENT_ACADEMIC_YEAR;
+                semesterSelectEl.value = CURRENT_SEMESTER;
+                await filterDataAndView();
+
+                renderDashboard();
+                renderAdminTab();
+
+                alert('Tetapan sistem berjaya disimpan.');
+            }
+
+            function renderAdminTab() {
+                if (!adminProgramSelect || !adminClassSelect) return;
+
+                const hasClasses = state.classes && typeof state.classes === 'object' && Object.keys(state.classes).length > 0;
+
+                adminProgramSelect.innerHTML = '';
+                ['SES', 'SDS'].forEach(p => adminProgramSelect.add(new Option(p, p)));
+
+                adminClassSelect.innerHTML = '';
+                if (hasClasses) {
+                    const classes = Object.keys(state.classes).sort();
+                    classes.forEach(c => adminClassSelect.add(new Option(c, c)));
+                }
+
+                configYearEl.innerHTML = '';
+                generateAcademicSessions(CURRENT_ACADEMIC_YEAR)
+                    .forEach(session => {
+                        configYearEl.add(new Option(session, session));
+                    });
+
+                configYearEl.value = CURRENT_ACADEMIC_YEAR;
+                configSemesterEl.value = CURRENT_SEMESTER;
+
+                assessmentConfigYear.innerHTML = '';
+                generateAcademicSessions(CURRENT_ACADEMIC_YEAR)
+                    .forEach(session => {
+                        assessmentConfigYear.add(new Option(session, session));
+                    });
+
+                assessmentConfigYear.value = CURRENT_ACADEMIC_YEAR;
+
+                adminMarkEntry.classList.remove('hidden');
+                adminMarkEntryArea.classList.add('hidden');
+                adminAssessmentSelect.innerHTML = '';
+
+                if (!adminListenersAttached) {
+                    adminProgramSelect.addEventListener('change', () => {
+                        adminMarkEntryArea.classList.add('hidden');
+                        adminAssessmentSelect.innerHTML = '';
+
+                        const prog = adminProgramSelect.value;
+                        const structure = getAssessmentStructure(prog, state.viewableSemester);
+                        const assList = [...structure.topikal, ...structure.pb, ...structure.ups];
+                        adminAssessmentSelect.add(new Option('-- Pilih Penilaian --', ''));
+                        assList.forEach(a => adminAssessmentSelect.add(new Option(`${a.fullName} (/${a.fullMarks})`, a.name)));
+                    });
+
+                    adminClassSelect.addEventListener('change', () => {
+                        adminMarkEntryArea.classList.add('hidden');
+                    });
+
+                    adminAssessmentSelect.addEventListener('change', () => {
+                        const className = adminClassSelect.value;
+                        const prog = adminProgramSelect.value;
+                        const assName = adminAssessmentSelect.value;
+
+                        if (!className || !prog || !assName) {
+                            adminMarkEntryArea.classList.add('hidden');
+                            return;
+                        }
+
+                        const structure = getAssessmentStructure(prog, state.viewableSemester);
+                        const ass = [...structure.topikal, ...structure.pb, ...structure.ups].find(a => a.name === assName);
+                        if (!ass) {
+                            adminMarkEntryArea.classList.add('hidden');
+                            return;
+                        }
+
+                        adminCurrentAssessmentDisplay.textContent = ass.fullName;
+                        adminMarkEntryHead.innerHTML = `
+                            <tr>
+                                <th class="px-4 py-3 text-left text-xs font-bold text-slate-600 uppercase">Bil.</th>
+                                <th class="px-4 py-3 text-left text-xs font-bold text-slate-600 uppercase">Nama Pelajar</th>
+                                <th class="px-4 py-3 text-left text-xs font-bold text-slate-600 uppercase">No. Matrik</th>
+                                <th class="px-4 py-3 text-left text-xs font-bold text-blue-700 uppercase">Markah (/ ${ass.fullMarks})</th>
+                            </tr>`;
+
+                        adminMarkEntryBody.innerHTML = '';
+                        const students = (state.classes[className]?.students) || [];
+                        const classScores = state.scores[className] || {};
+
+                        adminMarkEntryBody.onchange = null;
+                        students.forEach((student, i) => {
+                            const val = (classScores[student.NoMatrik] || {})[assName];
+                            const score = val === null || val === undefined ? '' : val;
+                            const tr = document.createElement('tr');
+                            tr.className = 'hover:bg-slate-50';
+                            tr.innerHTML = `
+                                <td class="px-4 py-3 text-sm text-slate-500">${i + 1}</td>
+                                <td class="px-4 py-3 text-sm font-semibold text-slate-800">${student.NamaPelajar}</td>
+                                <td class="px-4 py-3 text-xs font-mono text-slate-500">${student.NoMatrik}</td>
+                                <td class="px-4 py-3">
+                                    <input type="number" class="score-input w-24 rounded-lg border-slate-300 admin-score" data-student-matric="${student.NoMatrik}" value="${score}">
+                                </td>`;
+                            adminMarkEntryBody.appendChild(tr);
+                        });
+
+                        adminMarkEntryArea.classList.remove('hidden');
+
+                        adminMarkEntryBody.addEventListener('change', (e) => {
+                            if (!e.target.classList.contains('admin-score')) return;
+                            const matric = e.target.dataset.studentMatric;
+                            const value = e.target.value;
+                            if (!state.scores[className]) state.scores[className] = {};
+                            if (!state.scores[className][matric]) state.scores[className][matric] = {};
+                            state.scores[className][matric][assName] = value === '' ? null : parseFloat(value);
+                        });
+
+                        adminSaveMarksBtn.onclick = () => saveScoresToSupabase(true);
+                    });
+
+                    adminListenersAttached = true;
+                    renderAssessmentConfigViewer();
+                }
+            }
+
+            function compareStructures() {
+                const hardcoded = JSON.stringify(allAssessmentStructures);
+                const database = JSON.stringify(state.dbAssessmentStructures);
+
+                console.log('Structures match:', hardcoded === database);
+
+                if (!(hardcoded === database)) {
+                    console.log('Hardcoded:', allAssessmentStructures);
+                    console.log('Database:', state.dbAssessmentStructures);
+                }
+            }
+
+            async function startApp() {
+                const { data: { user } } = await supabaseClient.auth.getUser();
+
+                attachEventListeners();
+
+                if (user) {
+                    loginScreen.classList.add('hidden');
+                    appScreen.classList.remove('hidden');
+                    const settingsLoaded = await loadSystemSettings();
+                    if (!settingsLoaded) return;
+
+                    const structuresLoaded = await loadAssessmentStructures();
+                    if (!structuresLoaded) return;
+
+                    console.log('DB Structures:', state.dbAssessmentStructures);
+
+                    try {
+                        compareStructures();
+                    } catch (err) {
+                        console.error('Structure comparison failed:', err);
+                    }
+
+                    await initializeAndFetchData(user);
+                    return;
+                }
+            }
+
+            // Login handler
+            loginBtn.addEventListener('click', async () => {
+                loginErrorEl.classList.add('hidden');
+                const email = emailEl.value.trim();
+                const password = passwordEl.value;
+                if (!email || !password) {
+                    loginErrorEl.textContent = 'Sila masukkan emel dan kata laluan.';
+                    loginErrorEl.classList.remove('hidden');
+                    return;
+                }
+                const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
+                if (error) {
+                    loginErrorEl.textContent = 'E-mel atau kata laluan tidak sah.';
+                    loginErrorEl.classList.remove('hidden');
+                    return;
+                }
+                loginScreen.classList.add('hidden');
+                appScreen.classList.remove('hidden');
+                const settingsLoaded = await loadSystemSettings();
+                if (!settingsLoaded) return;
+
+                const structuresLoaded = await loadAssessmentStructures();
+                if (!structuresLoaded) return;
+
+                compareStructures();
+
+                await initializeAndFetchData(data.user);
+            });
+
+            startApp();
+        });
+    </script>
+</body>
+</html>
