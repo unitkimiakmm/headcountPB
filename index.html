@@ -698,6 +698,103 @@
                                 </div>
                             </div>
 
+<!-- =========================================================
+     MODUL IMPORT KEPUTUSAN PSPM
+========================================================= -->
+<section id="pspm-import-section"
+    class="bg-white p-5 sm:p-6 rounded-2xl border border-slate-200 shadow-sm space-y-5">
+
+    <div class="flex items-start gap-3">
+        <div class="bg-indigo-100 text-indigo-700 p-3 rounded-xl">
+            <i data-lucide="file-spreadsheet" class="w-6 h-6"></i>
+        </div>
+        <div>
+            <h3 class="text-base sm:text-lg font-bold text-slate-800">
+                Import Keputusan PSPM
+            </h3>
+            <p class="text-xs text-slate-500 mt-1">
+                Import keputusan PSPM daripada fail Excel dan padankan
+                dengan nombor matrik pelajar dalam Supabase.
+            </p>
+        </div>
+    </div>
+
+    <div class="grid md:grid-cols-2 gap-4">
+        <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1.5">
+                Tahun Akademik
+            </label>
+            <select id="pspm-year"
+                class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm">
+                <option value="2026/2027" selected>2026/2027</option>
+            </select>
+        </div>
+
+        <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1.5">
+                Semester
+            </label>
+            <select id="pspm-semester"
+                class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm">
+                <option value="1" selected>Semester 1</option>
+                <option value="2">Semester 2</option>
+            </select>
+        </div>
+    </div>
+
+    <div class="bg-indigo-50 border border-indigo-100 rounded-xl p-4">
+        <p class="text-sm font-bold text-indigo-900 mb-2">
+            Struktur fail Excel yang diperlukan
+        </p>
+        <ul class="text-xs text-indigo-800 space-y-1.5">
+            <li>• Helaian <b>SES1</b>: nombor matrik dan gred <b>DK014</b>.</li>
+            <li>• Helaian <b>SDS SAINS</b>: nombor matrik dan gred <b>SK015</b>.</li>
+            <li>• Tajuk lajur nombor matrik: <b>NO MATRIK</b>.</li>
+        </ul>
+    </div>
+
+    <div>
+        <label class="block text-xs font-semibold text-slate-600 mb-2">
+            Pilih Fail Excel PSPM
+        </label>
+        <input id="pspm-import-file" type="file"
+            accept=".xlsx,.xls"
+            class="block w-full text-sm text-slate-600
+            file:mr-4 file:py-2 file:px-4 file:rounded-lg
+            file:border-0 file:text-sm file:font-semibold
+            file:bg-indigo-50 file:text-indigo-700
+            hover:file:bg-indigo-100"/>
+    </div>
+
+    <div class="flex flex-wrap gap-3">
+        <button id="pspm-preview-btn"
+            type="button"
+            class="bg-indigo-600 hover:bg-indigo-700 text-white
+            font-semibold text-sm px-5 py-2.5 rounded-xl
+            flex items-center gap-2">
+            <i data-lucide="scan-search" class="w-4 h-4"></i>
+            Semak &amp; Padankan Data
+        </button>
+
+        <button id="pspm-save-btn"
+            type="button" disabled
+            class="bg-emerald-600 text-white font-semibold text-sm
+            px-5 py-2.5 rounded-xl flex items-center gap-2
+            disabled:opacity-40 disabled:cursor-not-allowed
+            hover:bg-emerald-700">
+            <i data-lucide="database" class="w-4 h-4"></i>
+            Import ke Supabase
+        </button>
+    </div>
+
+    <div id="pspm-import-status"
+        class="hidden rounded-xl p-4 text-sm"
+        role="status" aria-live="polite"></div>
+
+    <div id="pspm-preview-panel" class="hidden space-y-4"></div>
+
+</section>
+
                             <!-- Mod Pentadbir: Urus Data Markah -->
                             <div class="bg-white p-5 sm:p-6 rounded-2xl border border-slate-200/80 shadow-sm space-y-4">
                                 <div id="admin-disabled-warning" class="hidden p-4 text-sm text-amber-800 rounded-xl bg-amber-50 border border-amber-200" role="alert">
@@ -780,6 +877,416 @@
             // =================================================================
 
             const supabaseClient = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+// ============================================================
+// MODUL IMPORT PSPM
+// ============================================================
+
+let pspmPreviewData = null;
+
+const pspmFileInput = document.getElementById('pspm-import-file');
+const pspmPreviewBtn = document.getElementById('pspm-preview-btn');
+const pspmSaveBtn = document.getElementById('pspm-save-btn');
+const pspmStatus = document.getElementById('pspm-import-status');
+const pspmPreviewPanel = document.getElementById('pspm-preview-panel');
+
+function pspmShowStatus(message, type = 'info') {
+    const styles = {
+        info: 'bg-blue-50 text-blue-800 border-blue-200',
+        success: 'bg-emerald-50 text-emerald-800 border-emerald-200',
+        error: 'bg-rose-50 text-rose-800 border-rose-200',
+        warning: 'bg-amber-50 text-amber-800 border-amber-200'
+    };
+
+    pspmStatus.className =
+        `rounded-xl border p-4 text-sm ${styles[type] || styles.info}`;
+
+    pspmStatus.textContent = message;
+    pspmStatus.classList.remove('hidden');
+}
+
+function pspmEscape(value) {
+    return String(value ?? '').replace(/[&<>"']/g, char => ({
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#39;'
+    })[char]);
+}
+
+function pspmNormalize(value) {
+    return String(value ?? '')
+        .trim()
+        .toUpperCase()
+        .replace(/\s+/g, '');
+}
+
+function pspmNormalizeHeader(value) {
+    return String(value ?? '')
+        .trim()
+        .toUpperCase()
+        .replace(/[^A-Z0-9]/g, '');
+}
+
+// Ambil senarai pelajar daripada Supabase secara berperingkat.
+async function pspmFetchStudents(year, semester) {
+    const allStudents = [];
+    const pageSize = 1000;
+    let start = 0;
+
+    while (true) {
+        const { data, error } = await supabaseClient
+            .from('students')
+            .select('matric_no, student_name, class_name, program')
+            .eq('academic_year', year)
+            .eq('semester', semester)
+            .range(start, start + pageSize - 1);
+
+        if (error) throw error;
+
+        allStudents.push(...(data || []));
+
+        if (!data || data.length < pageSize) break;
+        start += pageSize;
+    }
+
+    return allStudents;
+}
+
+// Cari baris tajuk secara automatik dalam 20 baris pertama.
+function pspmFindHeader(rows, subjectCode) {
+    for (let i = 0; i < Math.min(rows.length, 20); i++) {
+        const headers = rows[i].map(pspmNormalizeHeader);
+
+        const matricIndex = headers.findIndex(h =>
+            ['NOMATRIK', 'NOMBORMATRIK', 'MATRICNO', 'MATRICNUMBER']
+                .includes(h)
+        );
+
+        const gradeIndex = headers.findIndex(h =>
+            h === pspmNormalizeHeader(subjectCode)
+        );
+
+        if (matricIndex !== -1 && gradeIndex !== -1) {
+            return { rowIndex: i, matricIndex, gradeIndex };
+        }
+    }
+
+    throw new Error(
+        `Tidak dapat mencari lajur NO MATRIK dan ${subjectCode}.`
+    );
+}
+
+// Proses satu helaian Excel.
+function pspmReadSheet(workbook, sheetName, program, subjectCode) {
+    const worksheet = workbook.Sheets[sheetName];
+
+    if (!worksheet) {
+        throw new Error(`Helaian "${sheetName}" tidak ditemui.`);
+    }
+
+    const rows = XLSX.utils.sheet_to_json(worksheet, {
+        header: 1,
+        raw: false,
+        defval: ''
+    });
+
+    const header = pspmFindHeader(rows, subjectCode);
+    const results = [];
+
+    for (let i = header.rowIndex + 1; i < rows.length; i++) {
+        const row = rows[i];
+
+        const matric = pspmNormalize(row[header.matricIndex]);
+        const grade = String(row[header.gradeIndex] ?? '')
+            .trim()
+            .toUpperCase();
+
+        if (!matric) continue;
+
+        results.push({
+            matric_no: matric,
+            pspm_grade: grade,
+            program,
+            subject_code: subjectCode,
+            sheet_name: sheetName,
+            excel_row: i + 1
+        });
+    }
+
+    return results;
+}
+
+// Semak fail dan padankan dengan rekod pelajar.
+async function pspmPreviewImport() {
+    try {
+        if (!state.user || state.user.role !== 'admin') {
+            throw new Error('Hanya pentadbir boleh mengimport keputusan PSPM.');
+        }
+
+        const file = pspmFileInput.files[0];
+
+        if (!file) {
+            throw new Error('Sila pilih fail Excel PSPM terlebih dahulu.');
+        }
+
+        pspmPreviewBtn.disabled = true;
+        pspmSaveBtn.disabled = true;
+        pspmPreviewPanel.classList.add('hidden');
+        pspmShowStatus('Sedang membaca fail Excel dan memadankan pelajar...');
+
+        const year = document.getElementById('pspm-year').value;
+        const semester = document.getElementById('pspm-semester').value;
+
+        const buffer = await file.arrayBuffer();
+        const workbook = XLSX.read(buffer, { type: 'array' });
+
+        const excelRows = [
+            ...pspmReadSheet(workbook, 'SES1', 'SES', 'DK014'),
+            ...pspmReadSheet(workbook, 'SDS SAINS', 'SDS', 'SK015')
+        ];
+
+        const students = await pspmFetchStudents(year, semester);
+
+        const studentMap = new Map(
+            students.map(student => [
+                pspmNormalize(student.matric_no),
+                student
+            ])
+        );
+
+        const seen = new Set();
+        const matched = [];
+        const unmatched = [];
+        const invalid = [];
+        const duplicates = [];
+
+        excelRows.forEach(row => {
+            const uniqueKey = `${row.subject_code}|${row.matric_no}`;
+
+            if (seen.has(uniqueKey)) {
+                duplicates.push(row);
+                return;
+            }
+
+            seen.add(uniqueKey);
+
+            if (!row.pspm_grade) {
+                invalid.push({
+                    ...row,
+                    reason: 'Gred kosong'
+                });
+                return;
+            }
+
+            const student = studentMap.get(row.matric_no);
+
+            if (!student || student.program !== row.program) {
+                unmatched.push({
+                    ...row,
+                    reason: !student
+                        ? 'Nombor matrik tidak ditemui'
+                        : 'Program tidak sepadan'
+                });
+                return;
+            }
+
+            matched.push({
+                matric_no: student.matric_no,
+                academic_year: year,
+                semester,
+                subject_code: row.subject_code,
+                pspm_grade: row.pspm_grade,
+                imported_by: state.user.uid
+            });
+        });
+
+        pspmPreviewData = {
+            year,
+            semester,
+            matched,
+            unmatched,
+            invalid,
+            duplicates,
+            total: excelRows.length
+        };
+
+        pspmRenderPreview();
+
+        pspmSaveBtn.disabled = matched.length === 0;
+
+        pspmShowStatus(
+            `Semakan selesai. ${matched.length} rekod berjaya dipadankan. ` +
+            `${unmatched.length} tidak sepadan, ${invalid.length} gred kosong, ` +
+            `${duplicates.length} rekod pendua.`,
+            unmatched.length || invalid.length || duplicates.length
+                ? 'warning'
+                : 'success'
+        );
+
+    } catch (error) {
+        console.error('PSPM preview error:', error);
+        pspmPreviewData = null;
+        pspmShowStatus(error.message || 'Ralat semasa menyemak fail.', 'error');
+    } finally {
+        pspmPreviewBtn.disabled = false;
+    }
+}
+
+// Paparkan ringkasan dan senarai rekod yang tidak sepadan.
+function pspmRenderPreview() {
+    const data = pspmPreviewData;
+    if (!data) return;
+
+    const summary = [
+        { label: 'Jumlah rekod Excel', value: data.total },
+        { label: 'Berjaya dipadankan', value: data.matched.length },
+        { label: 'Tidak sepadan', value: data.unmatched.length },
+        { label: 'Gred kosong', value: data.invalid.length },
+        { label: 'Rekod pendua', value: data.duplicates.length }
+    ];
+
+    const summaryHTML = summary.map(item => `
+        <div class="bg-slate-50 border border-slate-200 rounded-xl p-3">
+            <p class="text-xs text-slate-500">${item.label}</p>
+            <p class="text-xl font-bold text-slate-800 mt-1">${item.value}</p>
+        </div>
+    `).join('');
+
+    const unmatchedHTML = data.unmatched.length
+        ? data.unmatched.slice(0, 30).map(row => `
+            <tr>
+                <td class="px-3 py-2">${pspmEscape(row.matric_no)}</td>
+                <td class="px-3 py-2">${pspmEscape(row.program)}</td>
+                <td class="px-3 py-2">${pspmEscape(row.subject_code)}</td>
+                <td class="px-3 py-2">${pspmEscape(row.reason)}</td>
+            </tr>
+        `).join('')
+        : `<tr><td colspan="4" class="px-3 py-4 text-center text-emerald-700">
+            Semua nombor matrik berjaya dipadankan.
+           </td></tr>`;
+
+    pspmPreviewPanel.innerHTML = `
+        <div>
+            <h4 class="font-bold text-slate-800 mb-3">
+                Ringkasan Semakan PSPM
+            </h4>
+            <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+                ${summaryHTML}
+            </div>
+        </div>
+
+        <div class="border border-slate-200 rounded-xl overflow-hidden">
+            <div class="bg-slate-50 px-4 py-3 font-bold text-sm text-slate-700">
+                Rekod yang tidak dapat dipadankan
+                (paparan maksimum 30 rekod)
+            </div>
+            <div class="overflow-x-auto">
+                <table class="min-w-full text-xs text-left">
+                    <thead class="bg-slate-100 text-slate-600">
+                        <tr>
+                            <th class="px-3 py-2">No. Matrik</th>
+                            <th class="px-3 py-2">Program</th>
+                            <th class="px-3 py-2">Subjek</th>
+                            <th class="px-3 py-2">Sebab</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100">
+                        ${unmatchedHTML}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <p class="text-xs text-slate-500">
+            Hanya rekod yang berjaya dipadankan dan mempunyai gred
+            akan dimasukkan ke Supabase. Rekod tidak sepadan tidak akan
+            diimport.
+        </p>
+    `;
+
+    pspmPreviewPanel.classList.remove('hidden');
+
+    if (window.lucide) lucide.createIcons();
+}
+
+// Simpan keputusan PSPM ke Supabase.
+async function pspmSaveImport() {
+    try {
+        if (!state.user || state.user.role !== 'admin') {
+            throw new Error('Akses ditolak. Hanya pentadbir dibenarkan.');
+        }
+
+        if (!pspmPreviewData || !pspmPreviewData.matched.length) {
+            throw new Error('Sila semak dan padankan fail terlebih dahulu.');
+        }
+
+        const confirmed = confirm(
+            `Anda akan mengimport ${pspmPreviewData.matched.length} ` +
+            `rekod PSPM bagi sesi ${pspmPreviewData.year} Semester ` +
+            `${pspmPreviewData.semester}.\n\n` +
+            'Rekod sedia ada bagi pelajar dan subjek yang sama akan dikemas kini. Teruskan?'
+        );
+
+        if (!confirmed) return;
+
+        pspmSaveBtn.disabled = true;
+        pspmPreviewBtn.disabled = true;
+
+        const records = pspmPreviewData.matched;
+        const batchSize = 300;
+        let savedCount = 0;
+
+        for (let i = 0; i < records.length; i += batchSize) {
+            const batch = records.slice(i, i + batchSize);
+
+            const { error } = await supabaseClient
+                .from('pspm_results')
+                .upsert(batch, {
+                    onConflict: 'matric_no,academic_year,semester,subject_code'
+                });
+
+            if (error) throw error;
+
+            savedCount += batch.length;
+
+            pspmShowStatus(
+                `Sedang menyimpan keputusan PSPM: ${savedCount} / ${records.length} rekod...`
+            );
+        }
+
+        pspmShowStatus(
+            `Import berjaya! Sebanyak ${savedCount} rekod keputusan PSPM ` +
+            `telah disimpan bagi sesi ${pspmPreviewData.year} Semester ` +
+            `${pspmPreviewData.semester}.`,
+            'success'
+        );
+
+        pspmSaveBtn.disabled = true;
+
+    } catch (error) {
+        console.error('PSPM import error:', error);
+        pspmShowStatus(
+            error.message || 'Gagal menyimpan keputusan PSPM.',
+            'error'
+        );
+        pspmSaveBtn.disabled = false;
+    } finally {
+        pspmPreviewBtn.disabled = false;
+    }
+}
+
+// Event listeners
+pspmPreviewBtn.addEventListener('click', pspmPreviewImport);
+pspmSaveBtn.addEventListener('click', pspmSaveImport);
+
+pspmFileInput.addEventListener('change', () => {
+    pspmPreviewData = null;
+    pspmSaveBtn.disabled = true;
+    pspmPreviewPanel.classList.add('hidden');
+    pspmStatus.classList.add('hidden');
+});
 
             async function loadSystemSettings() {
                 const { data, error } = await supabaseClient
