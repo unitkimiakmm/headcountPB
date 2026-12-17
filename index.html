@@ -2503,12 +2503,7 @@ if (pspmError) {
 
                     topikalBody += `<tr class="bg-white hover:bg-slate-50/80 transition-colors"><td class="px-3 py-2.5 text-slate-500">${index + 1}</td><td class="px-3 py-2.5 text-left font-semibold text-slate-800">${student.NamaPelajar}</td>`;
 
-                    const pspmGrade = pspmGetGrade(student.NoMatrik, program);
-
-topikalBody += `
-    <td class="px-3 py-2.5 font-extrabold text-purple-700 bg-purple-50/30">
-        ${pspmGrade}
-    </td>`;
+                    
                     structure.topikal.forEach(a => {
                         const score = studentScores[a.name];
                         const scoreDisplay = (score === null || score === undefined) ? '' : score;
@@ -2531,8 +2526,24 @@ topikalBody += `
                     topikalBody += `<td class="px-3 py-2.5 font-bold text-purple-700 bg-purple-50/30">${Number(etr1).toFixed(1)}</td>`;
                     topikalBody += `<td class="px-3 py-2.5 font-bold text-purple-700 bg-purple-50/30">${Number(etr2).toFixed(1)}</td>`;
                     topikalBody += `<td class="px-3 py-2.5 font-bold text-rose-700 bg-rose-50/30">${Number(etrAvg).toFixed(1)}</td>`;
-                    topikalBody += `<td class="px-3 py-2.5 font-bold text-rose-700 bg-rose-50/30">${gradeAvgLabel}</td>`;
-                    topikalBody += `<td class="px-3 py-2.5 font-bold ${status === 'LULUS' ? 'text-emerald-600' : 'text-rose-600'}">${status}</td></tr>`;
+                    
+topikalBody += `<td class="px-3 py-2.5 font-bold text-rose-700 bg-rose-50/30">${gradeAvgLabel}</td>`;
+
+topikalBody += `
+    <td class="px-3 py-2.5 font-bold ${
+        status === 'LULUS' ? 'text-emerald-600' : 'text-rose-600'
+    }">
+        ${status}
+    </td>`;
+
+const pspmGrade = pspmGetGrade(student.NoMatrik, program);
+
+topikalBody += `
+    <td class="px-3 py-2.5 font-extrabold text-purple-700 bg-purple-50/30">
+        ${pspmGrade}
+    </td>
+</tr>`;
+
                 });
                 topikalBody += '</tbody>';
 
