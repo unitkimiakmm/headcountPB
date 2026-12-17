@@ -1761,20 +1761,72 @@ pspmFileInput.addEventListener('change', () => {
                         });
                         console.log(`Markah untuk ${state.viewableYear} Sem ${state.viewableSemester} telah dimuat turun.`);
                     }
-// Muat turun keputusan PSPM mengikut sesi yang dipilih
-const { data: pspmData, error: pspmError } = await supabaseClient
-    .from('pspm_results')
-    .select('matric_no, subject_code, pspm_grade')
-    .eq('academic_year', state.viewableYear)
-    .eq('semester', state.viewableSemester);
+                    
+// ============================================================
+// MUAT TURUN SEMUA KEPUTUSAN PSPM DARI SUPABASE
+// Menggunakan pagination untuk mengatasi had 1,000 rekod
+// ============================================================
 
-if (pspmError) {
-    console.error('Ralat memuat turun keputusan PSPM:', pspmError);
-    pspmResultsCache = [];
-} else {
-    pspmResultsCache = pspmData || [];
-    console.log('Keputusan PSPM dimuat turun:', pspmResultsCache.length);
+const pspmPageSize = 1000;
+let pspmAllRows = [];
+let pspmFrom = 0;
+let pspmFetchError = null;
+
+while (true) {
+    const { data: pspmPage, error: pspmError } =
+        await supabaseClient
+            .from('pspm_results')
+            .select('matric_no, subject_code, pspm_grade')
+            .eq('academic_year', state.viewableYear)
+            .eq('semester', state.viewableSemester)
+            .order('matric_no', { ascending: true })
+            .order('subject_code', { ascending: true })
+            .range(pspmFrom, pspmFrom + pspmPageSize - 1);
+
+    if (pspmError) {
+        pspmFetchError = pspmError;
+        break;
+    }
+
+    if (!pspmPage || pspmPage.length === 0) {
+        break;
+    }
+
+    pspmAllRows.push(...pspmPage);
+
+    if (pspmPage.length < pspmPageSize) {
+        break;
+    }
+
+    pspmFrom += pspmPageSize;
 }
+
+if (pspmFetchError) {
+    console.error(
+        'Ralat memuat turun keputusan PSPM:',
+        pspmFetchError
+    );
+
+    pspmResultsCache = [];
+
+} else {
+    pspmResultsCache = pspmAllRows;
+
+    console.log(
+        `Keputusan PSPM berjaya dimuat turun: ${pspmResultsCache.length} rekod`
+    );
+
+    console.log(
+        'Bilangan rekod DK014:',
+        pspmResultsCache.filter(r => r.subject_code === 'DK014').length
+    );
+
+    console.log(
+        'Bilangan rekod SK015:',
+        pspmResultsCache.filter(r => r.subject_code === 'SK015').length
+    );
+}
+
                     
                     renderDashboard();
                     renderMarkEntryTable();
