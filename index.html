@@ -3604,9 +3604,16 @@ function renderGradeDistributionChart(
                 });
                 classUtAnalysisBody.innerHTML = utBody;
 
-                const gradeKeys = ['A','A-','B+','B','B-','C+','C','C-','D+','D','F'];
-                const distETR1 = gradeKeys.reduce((acc, g) => (acc[g] = 0, acc), {});
-                const distETR2 = gradeKeys.reduce((acc, g) => (acc[g] = 0, acc), {});
+                
+const gradeKeys = [
+    'A', 'A-', 'B+', 'B', 'B-',
+    'C+', 'C', 'C-', 'D+', 'D', 'F'
+];
+
+const distETR1 = gradeKeys.reduce((acc, g) => (acc[g] = 0, acc), {});
+const distETR2 = gradeKeys.reduce((acc, g) => (acc[g] = 0, acc), {});
+const distPSPM = gradeKeys.reduce((acc, g) => (acc[g] = 0, acc), {});
+
 
                 let totalEtr1 = 0, totalEtr2 = 0, countStudents = 0;
                 let totalPngkEtr1 = 0, totalPngkEtr2 = 0;
@@ -3618,6 +3625,15 @@ function renderGradeDistributionChart(
 
                     if (g1 && distETR1.hasOwnProperty(g1)) distETR1[g1]++;
                     if (g2 && distETR2.hasOwnProperty(g2)) distETR2[g2]++;
+                    // Taburan gred PSPM sebenar
+const pspmGrade = pspmGetGrade(student.NoMatrik, program);
+
+if (
+    pspmGrade !== '—' &&
+    Object.prototype.hasOwnProperty.call(distPSPM, pspmGrade)
+) {
+    distPSPM[pspmGrade]++;
+}
 
                     if (typeof c.etr1 === 'number') { totalEtr1 += c.etr1; totalPngkEtr1 += (c.grade1?.point || 0); }
                     if (typeof c.etr2 === 'number') { totalEtr2 += c.etr2; totalPngkEtr2 += (c.grade2?.point || 0); }
@@ -3653,7 +3669,12 @@ function renderGradeDistributionChart(
                 }
                 chartEl.insertAdjacentHTML('beforebegin', summaryHtml);
 
-                renderGradeDistributionChart('grade-distribution-chart-class', distETR1, distETR2);
+                renderGradeDistributionChart(
+    'grade-distribution-chart-class',
+    distETR1,
+    distETR2,
+    distPSPM
+);
             }
 
             function switchTab(name) {
@@ -3731,7 +3752,7 @@ function renderGradeDistributionChart(
                         ${utTable ? utTable.outerHTML : '<p>Tiada jadual analisis UT.</p>'}
                         <h2 style="font-size:15px;font-weight:bold;margin:22px 0 8px;">Ringkasan ETR dan PNGK</h2>
                         ${summary ? summary.outerHTML : ''}
-                        <h2 style="font-size:15px;font-weight:bold;margin:22px 0 8px;">Taburan Gred ETR Kelas</h2>
+                        <h2 style="font-size:15px;font-weight:bold;margin:22px 0 8px;">Perbandingan Taburan Gred ETR dan PSPM Kelas</h2>
                         ${chart ? chart.innerHTML : '<p>Tiada carta taburan gred.</p>'}
                         <div style="font-size:11px;margin-top:28px;border-top:1px solid #cbd5e1;padding-top:8px;">
                             <p>Disediakan oleh: <strong>${lecturerName}</strong></p>
