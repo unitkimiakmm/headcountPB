@@ -884,6 +884,26 @@
 
 let pspmPreviewData = null;
 
+let pspmResultsCache = [];
+
+function pspmGetGrade(matricNo, program) {
+    const subjectCode = program === 'SES' ? 'DK014' : 'SK015';
+
+    const matric = String(matricNo || '')
+        .trim()
+        .toUpperCase()
+        .replace(/\s+/g, '');
+
+    const result = pspmResultsCache.find(row =>
+        String(row.matric_no || '')
+            .trim()
+            .toUpperCase()
+            .replace(/\s+/g, '') === matric &&
+        row.subject_code === subjectCode
+    );
+
+    return result?.pspm_grade || '—';
+}
 const pspmFileInput = document.getElementById('pspm-import-file');
 const pspmPreviewBtn = document.getElementById('pspm-preview-btn');
 const pspmSaveBtn = document.getElementById('pspm-save-btn');
@@ -1730,6 +1750,8 @@ pspmFileInput.addEventListener('change', () => {
 
                     const { data, error } = await query;
 
+                    
+
                     if (error) {
                         console.error("Error fetching scores:", error);
                     } else {
@@ -1739,7 +1761,21 @@ pspmFileInput.addEventListener('change', () => {
                         });
                         console.log(`Markah untuk ${state.viewableYear} Sem ${state.viewableSemester} telah dimuat turun.`);
                     }
+// Muat turun keputusan PSPM mengikut sesi yang dipilih
+const { data: pspmData, error: pspmError } = await supabaseClient
+    .from('pspm_results')
+    .select('matric_no, subject_code, pspm_grade')
+    .eq('academic_year', state.viewableYear)
+    .eq('semester', state.viewableSemester);
 
+if (pspmError) {
+    console.error('Ralat memuat turun keputusan PSPM:', pspmError);
+    pspmResultsCache = [];
+} else {
+    pspmResultsCache = pspmData || [];
+    console.log('Keputusan PSPM dimuat turun:', pspmResultsCache.length);
+}
+                    
                     renderDashboard();
                     renderMarkEntryTable();
                     if(!reportContentArea.classList.contains('hidden')) {
@@ -2445,7 +2481,9 @@ pspmFileInput.addEventListener('change', () => {
                 if (structure.trial && structure.trial.length) {
                     structure.trial.forEach(t => topikalHeader += `<th class="px-3 py-3 font-bold">${t.name}</th>`);
                 }
-                topikalHeader += `<th class="px-3 py-3 font-bold text-purple-700 bg-purple-50/70">UT(40%)</th><th class="px-3 py-3 font-bold text-purple-700 bg-purple-50/70">ETR1</th><th class="px-3 py-3 font-bold text-purple-700 bg-purple-50/70">ETR2</th><th class="px-3 py-3 font-bold text-rose-700 bg-rose-50/70">ETR Avg</th><th class="px-3 py-3 font-bold text-rose-700 bg-rose-50/70">Gred Avg</th><th class="px-3 py-3 font-bold text-rose-700 bg-rose-50/70">Lulus?</th></tr></thead>`;
+                topikalHeader += `<th class="px-3 py-3 font-bold text-purple-700 bg-purple-50/70">UT(40%)</th><th class="px-3 py-3 font-bold text-purple-700 bg-purple-50/70">ETR1</th><th class="px-3 py-3 font-bold text-purple-700 bg-purple-50/70">ETR2</th><th class="px-3 py-3 font-bold text-rose-700 bg-rose-50/70">ETR Avg</th><th class="px-3 py-3 font-bold text-rose-700 bg-rose-50/70">Gred Avg</th><th class="px-3 py-3 font-bold text-rose-700 bg-rose-50/70">Lulus?</th><th class="px-3 py-3 font-bold text-purple-700 bg-purple-50/70">
+    Gred PSPM
+</th></tr></thead>`;
 
                 let topikalBody = '<tbody class="divide-y divide-slate-100">';
                 let totalGradePoints = 0;
@@ -2465,6 +2503,12 @@ pspmFileInput.addEventListener('change', () => {
 
                     topikalBody += `<tr class="bg-white hover:bg-slate-50/80 transition-colors"><td class="px-3 py-2.5 text-slate-500">${index + 1}</td><td class="px-3 py-2.5 text-left font-semibold text-slate-800">${student.NamaPelajar}</td>`;
 
+                    const pspmGrade = pspmGetGrade(student.NoMatrik, program);
+
+topikalBody += `
+    <td class="px-3 py-2.5 font-extrabold text-purple-700 bg-purple-50/30">
+        ${pspmGrade}
+    </td>`;
                     structure.topikal.forEach(a => {
                         const score = studentScores[a.name];
                         const scoreDisplay = (score === null || score === undefined) ? '' : score;
@@ -2576,11 +2620,30 @@ pspmFileInput.addEventListener('change', () => {
                 };
 
                 let overallGradeDistribution = {
-                    SES: { ETR1: { 'A':0,'A-':0,'B+':0,'B':0,'B-':0,'C+':0,'C':0,'C-':0,'D+':0,'D':0,'F':0 },
-                           ETR2: { 'A':0,'A-':0,'B+':0,'B':0,'B-':0,'C+':0,'C':0,'C-':0,'D+':0,'D':0,'F':0 } },
-                    SDS: { ETR1: { 'A':0,'A-':0,'B+':0,'B':0,'B-':0,'C+':0,'C':0,'C-':0,'D+':0,'D':0,'F':0 },
-                           ETR2: { 'A':0,'A-':0,'B+':0,'B':0,'B-':0,'C+':0,'C':0,'C-':0,'D+':0,'D':0,'F':0 } }
-                };
+    SES: {
+        ETR1: {},
+        ETR2: {},
+        PSPM: {}
+    },
+    SDS: {
+        ETR1: {},
+        ETR2: {},
+        PSPM: {}
+    }
+};
+
+const gradeKeys = [
+    'A', 'A-', 'B+', 'B', 'B-',
+    'C+', 'C', 'C-', 'D+', 'D', 'F'
+];
+
+['SES', 'SDS'].forEach(program => {
+    ['ETR1', 'ETR2', 'PSPM'].forEach(type => {
+        gradeKeys.forEach(grade => {
+            overallGradeDistribution[program][type][grade] = 0;
+        });
+    });
+});
 
                 analysisClasses.forEach(className => {
                     const classData = state.classes[className];
@@ -2611,6 +2674,14 @@ pspmFileInput.addEventListener('change', () => {
                             const g2 = c.grade2?.grade;
                             if (g1 && overallGradeDistribution[program].ETR1.hasOwnProperty(g1)) overallGradeDistribution[program].ETR1[g1]++;
                             if (g2 && overallGradeDistribution[program].ETR2.hasOwnProperty(g2)) overallGradeDistribution[program].ETR2[g2]++;
+                        const pspmGrade = pspmGetGrade(student.NoMatrik, program);
+
+if (
+    pspmGrade !== '—' &&
+    overallGradeDistribution[program].PSPM.hasOwnProperty(pspmGrade)
+) {
+    overallGradeDistribution[program].PSPM[pspmGrade]++;
+}
                         }
                     });
                 });
@@ -2661,8 +2732,19 @@ pspmFileInput.addEventListener('change', () => {
                     analysisChartsContainer.innerHTML += cardHTML;
                 });
 
-                renderGradeDistributionChart('grade-distribution-chart-ses', overallGradeDistribution.SES.ETR1, overallGradeDistribution.SES.ETR2);
-                renderGradeDistributionChart('grade-distribution-chart-sds', overallGradeDistribution.SDS.ETR1, overallGradeDistribution.SDS.ETR2);
+                renderGradeDistributionChart(
+    'grade-distribution-chart-ses',
+    overallGradeDistribution.SES.ETR1,
+    overallGradeDistribution.SES.ETR2,
+    overallGradeDistribution.SES.PSPM
+);
+
+renderGradeDistributionChart(
+    'grade-distribution-chart-sds',
+    overallGradeDistribution.SDS.ETR1,
+    overallGradeDistribution.SDS.ETR2,
+    overallGradeDistribution.SDS.PSPM
+);
                 renderAdminLowGradeStudents();
             }
 
@@ -2772,59 +2854,162 @@ pspmFileInput.addEventListener('change', () => {
                 }[character]));
             }
 
-            function renderGradeDistributionChart(containerId, gradeData1, gradeData2 = null) {
-                const chartContainer = document.getElementById(containerId);
-                if (!chartContainer) return;
+            
+function renderGradeDistributionChart(
+    containerId,
+    gradeData1,
+    gradeData2 = null,
+    gradeData3 = null
+) {
+    const chartContainer = document.getElementById(containerId);
+    if (!chartContainer) return;
 
-                const grades = ['A','A-','B+','B','B-','C+','C','C-','D+','D','F'];
-                const valueFor = (data, grade) => {
-                    const value = Number(data?.[grade] ?? 0);
-                    return Number.isFinite(value) && value > 0 ? value : 0;
-                };
-                let maxCount = 0;
-                grades.forEach(grade => {
-                    maxCount = Math.max(maxCount, valueFor(gradeData1, grade), valueFor(gradeData2, grade));
-                });
+    const grades = [
+        'A', 'A-', 'B+', 'B', 'B-',
+        'C+', 'C', 'C-', 'D+', 'D', 'F'
+    ];
 
-                const svgWidth = 880, svgHeight = 245;
-                const left = 14, right = 14, top = 18, plotHeight = 158;
-                const plotWidth = svgWidth - left - right;
-                const slot = plotWidth / grades.length;
-                const barWidth = gradeData2 ? Math.min(17, slot * 0.29) : Math.min(26, slot * 0.48);
-                const scaleMax = Math.max(maxCount, 1);
-                const yBase = top + plotHeight;
-                let svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${svgWidth} ${svgHeight}" role="img" aria-label="Carta taburan gred ETR kelas" style="display:block;width:100%;height:auto;overflow:visible;font-family:Inter,Arial,sans-serif">`;
-                svg += `<line x1="${left}" y1="${yBase}" x2="${svgWidth-right}" y2="${yBase}" stroke="#94a3b8" stroke-width="1.5"/>`;
+    const series = [
+        { name: 'ETR1', data: gradeData1, color: '#2563eb', stroke: '#1d4ed8' },
+        { name: 'ETR2', data: gradeData2, color: '#16a34a', stroke: '#15803d' },
+        { name: 'PSPM', data: gradeData3, color: '#9333ea', stroke: '#7e22ce' }
+    ].filter(s => s.data !== null && s.data !== undefined);
 
-                grades.forEach((grade, i) => {
-                    const center = left + slot * (i + 0.5);
-                    const v1 = valueFor(gradeData1, grade);
-                    const v2 = valueFor(gradeData2, grade);
-                    const h1 = v1 > 0 ? Math.max(2, (v1 / scaleMax) * plotHeight) : 0;
-                    const h2 = v2 > 0 ? Math.max(2, (v2 / scaleMax) * plotHeight) : 0;
-                    const x1 = gradeData2 ? center - barWidth - 1 : center - barWidth / 2;
-                    const x2 = center + 1;
-                    if (v1 > 0) {
-                        svg += `<rect x="${x1.toFixed(2)}" y="${(yBase-h1).toFixed(2)}" width="${barWidth.toFixed(2)}" height="${h1.toFixed(2)}" rx="3" fill="#2563eb" stroke="#1d4ed8" stroke-width="0.7"/>`;
-                    }
-                    if (gradeData2 && v2 > 0) {
-                        svg += `<rect x="${x2.toFixed(2)}" y="${(yBase-h2).toFixed(2)}" width="${barWidth.toFixed(2)}" height="${h2.toFixed(2)}" rx="3" fill="#16a34a" stroke="#15803d" stroke-width="0.7"/>`;
-                    }
-                    svg += `<text x="${center.toFixed(2)}" y="${yBase+17}" font-size="11" font-weight="700" text-anchor="middle" fill="#334155">${grade}</text>`;
-                    svg += `<text x="${center.toFixed(2)}" y="${yBase+33}" font-size="10" text-anchor="middle" fill="#475569">${v1}${gradeData2 ? ' / ' + v2 : ''}</text>`;
-                });
-                svg += `</svg>`;
+    const valueFor = (data, grade) => {
+        const value = Number(data?.[grade] ?? 0);
+        return Number.isFinite(value) && value > 0 ? value : 0;
+    };
 
-                chartContainer.innerHTML = `
-                    <div style="width:100%;font-family:Inter,Arial,sans-serif;color:#334155;-webkit-print-color-adjust:exact;print-color-adjust:exact;">
-                        ${svg}
-                        <div style="display:flex;align-items:center;gap:16px;margin-top:8px;font-size:12px;flex-wrap:wrap;">
-                            <span style="display:inline-flex;align-items:center;gap:6px;"><svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 13 13"><rect x="1" y="1" width="11" height="11" rx="2" fill="#2563eb" stroke="#1d4ed8"/></svg>ETR1</span>
-                            ${gradeData2 ? '<span style="display:inline-flex;align-items:center;gap:6px;"><svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 13 13"><rect x="1" y="1" width="11" height="11" rx="2" fill="#16a34a" stroke="#15803d"/></svg>ETR2</span>' : ''}
-                        </div>
-                        <div style="font-size:10px;color:#64748b;margin-top:6px;">Skala bar: bilangan pelajar (maksimum dalam carta: ${maxCount}). Nilai dipaparkan sebagai ETR1${gradeData2 ? ' / ETR2' : ''}.</div>
-                    </div>`;
-            }
+    let maxCount = 0;
+
+    grades.forEach(grade => {
+        series.forEach(s => {
+            maxCount = Math.max(maxCount, valueFor(s.data, grade));
+        });
+    });
+
+    const svgWidth = 880;
+    const svgHeight = 255;
+    const left = 14;
+    const right = 14;
+    const top = 18;
+    const plotHeight = 158;
+    const plotWidth = svgWidth - left - right;
+    const slot = plotWidth / grades.length;
+
+    const barWidth = series.length === 3 ? 12 :
+                     series.length === 2 ? 17 : 26;
+
+    const gap = 2;
+    const groupWidth =
+        series.length * barWidth + (series.length - 1) * gap;
+
+    const scaleMax = Math.max(maxCount, 1);
+    const yBase = top + plotHeight;
+
+    let svg = `
+        <svg xmlns="http://www.w3.org/2000/svg"
+            viewBox="0 0 ${svgWidth} ${svgHeight}"
+            role="img"
+            aria-label="Perbandingan taburan gred ETR dan PSPM"
+            style="display:block;width:100%;height:auto;
+            font-family:Inter,Arial,sans-serif">
+    `;
+
+    svg += `
+        <line x1="${left}" y1="${yBase}"
+            x2="${svgWidth-right}" y2="${yBase}"
+            stroke="#94a3b8" stroke-width="1.5"/>
+    `;
+
+    grades.forEach((grade, i) => {
+        const center = left + slot * (i + 0.5);
+
+        series.forEach((s, seriesIndex) => {
+            const value = valueFor(s.data, grade);
+
+            if (value <= 0) return;
+
+            const height = Math.max(
+                2,
+                (value / scaleMax) * plotHeight
+            );
+
+            const x =
+                center - groupWidth / 2 +
+                seriesIndex * (barWidth + gap);
+
+            const y = yBase - height;
+
+            svg += `
+                <rect
+                    x="${x.toFixed(2)}"
+                    y="${y.toFixed(2)}"
+                    width="${barWidth}"
+                    height="${height.toFixed(2)}"
+                    rx="2"
+                    fill="${s.color}"
+                    stroke="${s.stroke}"
+                    stroke-width="0.6">
+                    <title>${s.name} - ${grade}: ${value} pelajar</title>
+                </rect>
+            `;
+        });
+
+        svg += `
+            <text x="${center}" y="${yBase+17}"
+                font-size="11" font-weight="700"
+                text-anchor="middle" fill="#334155">
+                ${grade}
+            </text>
+        `;
+
+        const valuesText = series.map(s =>
+            valueFor(s.data, grade)
+        ).join(' / ');
+
+        svg += `
+            <text x="${center}" y="${yBase+33}"
+                font-size="9"
+                text-anchor="middle" fill="#475569">
+                ${valuesText}
+            </text>
+        `;
+    });
+
+    svg += '</svg>';
+
+    const legend = series.map(s => `
+        <span style="display:inline-flex;align-items:center;
+            gap:6px;font-size:12px;">
+            <span style="width:12px;height:12px;
+                background:${s.color};border-radius:3px;
+                display:inline-block;"></span>
+            ${s.name}
+        </span>
+    `).join('');
+
+    chartContainer.innerHTML = `
+        <div style="width:100%;font-family:Inter,Arial,sans-serif;
+            color:#334155;-webkit-print-color-adjust:exact;
+            print-color-adjust:exact;">
+
+            ${svg}
+
+            <div style="display:flex;align-items:center;
+                gap:16px;margin-top:8px;flex-wrap:wrap;">
+                ${legend}
+            </div>
+
+            <div style="font-size:10px;color:#64748b;margin-top:6px;">
+                Taburan bilangan pelajar mengikut gred.
+                Susunan nilai di bawah setiap gred:
+                ${series.map(s => s.name).join(' / ')}.
+            </div>
+        </div>
+    `;
+}
+
 
             async function filterDataAndView() {
                 state.viewableYear = String(yearSelectEl.value || '').trim();
